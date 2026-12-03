@@ -13,7 +13,14 @@ import {
 import { useDemoStore } from "@/components/demo-store";
 import { computeOrderTotals } from "@/lib/demo-data";
 import { formatInr, roundMoney } from "@/lib/finance";
-import { Badge, BTN_PRIMARY, BTN_SECONDARY, PageHeader, StatCard } from "@/components/ui";
+import {
+  Badge,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  EmptyState,
+  PageHeader,
+  StatCard,
+} from "@/components/ui";
 import { BarComparisonChart, HorizontalBreakdown } from "@/components/charts";
 
 export default function DashboardPage() {
