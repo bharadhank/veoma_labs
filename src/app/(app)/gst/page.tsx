@@ -162,7 +162,7 @@ export default function GstPage() {
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="font-medium">
-                      {customer?.companyName || customer?.name}
+                      {customer?.companyName || customer?.name || "Walk-in Customer"}
                     </div>
                     <div className="font-mono text-xs text-[var(--ink-muted)]">
                       {customer?.gstin || "B2C Unregistered"}
@@ -211,7 +211,7 @@ export default function GstPage() {
                   {order.invoiceNumber}
                 </Link>
                 <div className="text-xs text-[var(--ink-muted)]">
-                  {customer?.companyName || customer?.name}
+                  {customer?.companyName || customer?.name || "Walk-in Customer"}
                 </div>
               </div>
               <Badge variant={customer?.gstin ? "info" : "neutral"}>

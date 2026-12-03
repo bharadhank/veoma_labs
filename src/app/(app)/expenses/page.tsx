@@ -275,11 +275,15 @@ export default function ExpensesPage() {
                 onChange={(e) => setWorkshopId(e.target.value)}
                 className={INPUT_CLS}
               >
-                {state.workshops.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
+                {state.workshops.length === 0 ? (
+                  <option value="">Unassigned / Main Studio</option>
+                ) : (
+                  state.workshops.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
             <div>

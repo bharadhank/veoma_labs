@@ -132,7 +132,7 @@ export default function PrintersPage() {
                   <div className="min-w-0">
                     <h2 className="truncate text-base font-bold">{printer.name}</h2>
                     <div className="text-xs text-[var(--ink-muted)]">
-                      {printer.code} • {workshop?.name}
+                      {printer.code} • {workshop?.name ?? "Unassigned"}
                     </div>
                   </div>
                   <Badge
@@ -262,11 +262,15 @@ export default function PrintersPage() {
                 onChange={(e) => setWorkshopId(e.target.value)}
                 className={INPUT_CLS}
               >
-                {state.workshops.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
+                {state.workshops.length === 0 ? (
+                  <option value="">Unassigned / Main Studio</option>
+                ) : (
+                  state.workshops.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
             <div>
