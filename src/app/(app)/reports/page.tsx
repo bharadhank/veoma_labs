@@ -5,7 +5,7 @@ import { useDemoStore } from "@/components/demo-store";
 import { computeOrderTotals } from "@/lib/demo-data";
 import { formatInr, roundMoney } from "@/lib/finance";
 import { BarComparisonChart, HorizontalBreakdown } from "@/components/charts";
-import { PageHeader, StatCard } from "@/components/ui";
+import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 
 export default function ReportsPage() {
   const { state } = useDemoStore();
@@ -54,14 +54,23 @@ export default function ReportsPage() {
       colorClass: "bg-[var(--warning)]",
     }));
 
-  const pnlTrend = [
-    { label: "Jul", primary: 61350, secondary: 41200 },
-    { label: "Aug", primary: 75340, secondary: 48600 },
-    { label: "Sep", primary: 79830, secondary: 52100 },
-    { label: "Oct", primary: 95338, secondary: 59800 },
-    { label: "Nov", primary: 91864, secondary: 56400 },
-    { label: "Dec", primary: revenueExGst, secondary: operatingExpensesExGst },
-  ];
+  const pnlBucket = new Map<string, { primary: number; secondary: number }>();
+  for (const { order, totals } of orderTotals) {
+    const key = order.orderDate.slice(0, 7) || "Current";
+    const cur = pnlBucket.get(key) ?? { primary: 0, secondary: 0 };
+    cur.primary = roundMoney(cur.primary + totals.taxableAmount);
+    pnlBucket.set(key, cur);
+  }
+  for (const exp of state.expenses) {
+    const key = exp.expenseDate.slice(0, 7) || "Current";
+    const cur = pnlBucket.get(key) ?? { primary: 0, secondary: 0 };
+    cur.secondary = roundMoney(cur.secondary + exp.amountExGst);
+    pnlBucket.set(key, cur);
+  }
+  const pnlTrend = Array.from(pnlBucket.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .slice(-6)
+    .map(([label, vals]) => ({ label, ...vals }));
 
   return (
     <div className="space-y-6">
@@ -103,12 +112,19 @@ export default function ReportsPage() {
           <p className="mb-3 text-xs text-[var(--ink-muted)]">
             Monthly comparison
           </p>
-          <BarComparisonChart
-            data={pnlTrend}
-            primaryLabel="Revenue (Ex-GST)"
-            secondaryLabel="Operating Bills"
-            height={220}
-          />
+          {pnlTrend.length === 0 ? (
+            <EmptyState
+              title="No P&L trend data yet"
+              description="Monthly comparison populates as orders and expenses are recorded."
+            />
+          ) : (
+            <BarComparisonChart
+              data={pnlTrend}
+              primaryLabel="Revenue (Ex-GST)"
+              secondaryLabel="Operating Bills"
+              height={220}
+            />
+          )}
         </div>
 
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5">
@@ -116,14 +132,28 @@ export default function ReportsPage() {
           <p className="mb-4 text-xs text-[var(--ink-muted)]">
             By operating category
           </p>
-          <HorizontalBreakdown items={expenseSlices} />
+          {expenseSlices.length === 0 ? (
+            <EmptyState
+              title="No expenses logged"
+              description="Expense category breakdown will appear here."
+            />
+          ) : (
+            <HorizontalBreakdown items={expenseSlices} />
+          )}
         </div>
       </div>
 
       {/* Order Margin Breakdown */}
       <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5">
         <h2 className="mb-3 text-sm font-semibold">Order Profitability</h2>
-        <div className="hidden md:block overflow-x-auto">
+        {orderTotals.length === 0 ? (
+          <EmptyState
+            title="No orders to analyze"
+            description="Order gross margin rows will appear here once orders are created."
+          />
+        ) : (
+          <>
+            <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-[var(--border-subtle)] text-xs text-[var(--ink-muted)]">
@@ -185,6 +215,8 @@ export default function ReportsPage() {
             );
           })}
         </div>
+          </>
+        )}
       </section>
     </div>
   );

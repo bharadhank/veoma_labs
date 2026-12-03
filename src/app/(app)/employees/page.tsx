@@ -8,6 +8,7 @@ import {
   Badge,
   BTN_PRIMARY,
   BTN_SECONDARY,
+  EmptyState,
   INPUT_CLS,
   LABEL_CLS,
   Modal,
@@ -94,7 +95,20 @@ export default function EmployeesPage() {
         />
       </div>
 
-      {/* Desktop Table */}
+      {state.employees.length === 0 ? (
+        <EmptyState
+          title="No employees added yet"
+          description="Add studio staff to manage workshop assignments and monthly salary payouts."
+          action={
+            <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+              <Plus className="h-4 w-4" />
+              <span>Add Employee</span>
+            </button>
+          }
+        />
+      ) : (
+        <>
+          {/* Desktop Table */}
       <div className="hidden lg:block overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -196,6 +210,8 @@ export default function EmployeesPage() {
           );
         })}
       </div>
+        </>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Add Employee">
         <form onSubmit={handleAddEmployee} className="space-y-3.5">

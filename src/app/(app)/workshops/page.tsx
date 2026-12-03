@@ -9,6 +9,7 @@ import {
   Badge,
   BTN_PRIMARY,
   BTN_SECONDARY,
+  EmptyState,
   INPUT_CLS,
   LABEL_CLS,
   Modal,
@@ -58,7 +59,19 @@ export default function WorkshopsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {state.workshops.length === 0 ? (
+        <EmptyState
+          title="No workshops configured"
+          description="Create your first print studio or workshop location to assign printers, staff, and electricity tariffs."
+          action={
+            <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+              <Plus className="h-4 w-4" />
+              <span>Add Workshop</span>
+            </button>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {state.workshops.map((ws) => {
           const printers = state.printers.filter((p) => p.workshopId === ws.id);
           const staff = state.employees.filter((e) => e.workshopId === ws.id);
@@ -132,6 +145,7 @@ export default function WorkshopsPage() {
           );
         })}
       </div>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Add Workshop">
         <form onSubmit={handleSubmit} className="space-y-3.5">

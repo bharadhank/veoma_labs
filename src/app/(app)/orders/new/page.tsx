@@ -25,16 +25,16 @@ function NewOrderForm() {
   const initialName = searchParams.get("part") || "";
   const initialMat = (searchParams.get("mat") as MaterialType) || "PLA";
   const initialQty = Number(searchParams.get("qty") || "1") || 1;
-  const initialWeight = Number(searchParams.get("weight") || "120") || 120;
-  const initialHours = Number(searchParams.get("hours") || "4") || 4;
-  const initialPrice = Number(searchParams.get("price") || "950") || 950;
-  const initialCost = Number(searchParams.get("cost") || "420") || 420;
+  const initialWeight = Number(searchParams.get("weight") || "0") || 0;
+  const initialHours = Number(searchParams.get("hours") || "0") || 0;
+  const initialPrice = Number(searchParams.get("price") || "0") || 0;
+  const initialCost = Number(searchParams.get("cost") || "0") || 0;
 
   const [customerId, setCustomerId] = useState(state.customers[0]?.id ?? "");
   const [workshopId, setWorkshopId] = useState(state.workshops[0]?.id ?? "");
-  const [dueDate, setDueDate] = useState("2026-12-08");
+  const [dueDate, setDueDate] = useState(new Date().toISOString().slice(0, 10));
   const [discountAmount, setDiscountAmount] = useState(0);
-  const [shippingCharge, setShippingCharge] = useState(250);
+  const [shippingCharge, setShippingCharge] = useState(0);
   const [advancePaid, setAdvancePaid] = useState(0);
   const [notes, setNotes] = useState("");
   const [attachments, setAttachments] = useState<OrderAttachment[]>([]);
@@ -42,9 +42,9 @@ function NewOrderForm() {
   const [items, setItems] = useState<OrderItem[]>([
     {
       id: "draft-1",
-      itemName: initialName || "Custom Enclosure Prototype",
+      itemName: initialName,
       materialType: MATERIALS.includes(initialMat) ? initialMat : "PLA",
-      color: "Matte Black",
+      color: "",
       quantity: initialQty,
       weightGrams: initialWeight,
       printHours: initialHours,
@@ -197,11 +197,15 @@ function NewOrderForm() {
                   }}
                   className={INPUT_CLS}
                 >
-                  {state.customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.companyName ? `${c.companyName} (${c.name})` : c.name}
-                    </option>
-                  ))}
+                  {state.customers.length === 0 ? (
+                    <option value="">Walk-in / Add customer first</option>
+                  ) : (
+                    state.customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.companyName ? `${c.companyName} (${c.name})` : c.name}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
 
@@ -215,11 +219,15 @@ function NewOrderForm() {
                   onChange={(e) => setWorkshopId(e.target.value)}
                   className={INPUT_CLS}
                 >
-                  {state.workshops.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.code} — {w.name}
-                    </option>
-                  ))}
+                  {state.workshops.length === 0 ? (
+                    <option value="">Unassigned</option>
+                  ) : (
+                    state.workshops.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.code} — {w.name}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
 

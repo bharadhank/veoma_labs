@@ -9,6 +9,7 @@ import {
   Badge,
   BTN_PRIMARY,
   BTN_SECONDARY,
+  EmptyState,
   INPUT_CLS,
   LABEL_CLS,
   Modal,
@@ -104,7 +105,20 @@ export default function CustomersPage() {
         </div>
       </div>
 
-      {/* Desktop Table */}
+      {filtered.length === 0 ? (
+        <EmptyState
+          title="No customers yet"
+          description="Add your first B2B or B2C customer to track orders, GSTINs, and balances."
+          action={
+            <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+              <Plus className="h-4 w-4" />
+              <span>Add Customer</span>
+            </button>
+          }
+        />
+      ) : (
+        <>
+          {/* Desktop Table */}
       <div className="hidden lg:block overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -222,6 +236,8 @@ export default function CustomersPage() {
           );
         })}
       </div>
+        </>
+      )}
 
       <Modal
         open={open}

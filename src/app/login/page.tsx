@@ -6,18 +6,13 @@ import { Eye, EyeOff, Lock, Mail, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { ROLE_LABELS, UserRole } from "@/lib/rbac";
 
-const QUICK_ROLES: Array<{ role: UserRole; email: string }> = [
-  { role: "ADMIN", email: "admin@veomalabs.com" },
-  { role: "MANAGER", email: "senthil@veomalabs.com" },
-  { role: "OPERATOR", email: "vikram@veomalabs.com" },
-  { role: "ACCOUNTANT", email: "accounts@veomalabs.com" },
-];
+const ROLES: UserRole[] = ["ADMIN", "MANAGER", "OPERATOR", "ACCOUNTANT"];
 
 export default function LoginPage() {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
-  const [email, setEmail] = useState("admin@veomalabs.com");
-  const [password, setPassword] = useState("VeomaDemo@2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [selectedRole, setSelectedRole] = useState<UserRole>("ADMIN");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,26 +71,23 @@ export default function LoginPage() {
 
           <div className="mb-5">
             <div className="mb-2 text-xs font-medium text-[var(--ink-secondary)]">
-              Quick role preset
+              Select workspace role
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {QUICK_ROLES.map((item) => {
-                const active = selectedRole === item.role;
+              {ROLES.map((role) => {
+                const active = selectedRole === role;
                 return (
                   <button
-                    key={item.role}
+                    key={role}
                     type="button"
-                    onClick={() => {
-                      setSelectedRole(item.role);
-                      setEmail(item.email);
-                    }}
+                    onClick={() => setSelectedRole(role)}
                     className={`min-h-10 rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
                       active
                         ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
                         : "border-[var(--border-subtle)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]"
                     }`}
                   >
-                    {ROLE_LABELS[item.role]}
+                    {ROLE_LABELS[role]}
                   </button>
                 );
               })}

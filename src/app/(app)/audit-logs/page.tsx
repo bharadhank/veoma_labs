@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
-import { Badge, INPUT_CLS, PageHeader } from "@/components/ui";
+import { Badge, EmptyState, INPUT_CLS, PageHeader } from "@/components/ui";
 
 export default function AuditLogsPage() {
   const { state } = useDemoStore();
@@ -48,7 +48,13 @@ export default function AuditLogsPage() {
         </div>
       </div>
 
-      <div className="space-y-3">
+      {filtered.length === 0 ? (
+        <EmptyState
+          title="No audit events yet"
+          description="Actions such as creating orders, logging expenses, adjusting inventory, or updating settings will be recorded here."
+        />
+      ) : (
+        <div className="space-y-3">
         {filtered.map((entry) => (
           <div
             key={entry.id}
@@ -87,6 +93,7 @@ export default function AuditLogsPage() {
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }

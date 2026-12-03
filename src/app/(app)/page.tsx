@@ -47,14 +47,23 @@ export default function DashboardPage() {
     (i) => i.currentStock <= i.reorderLevel
   ).length;
 
-  const monthlySeries = [
-    { label: "Jul", primary: 72400, secondary: 41200 },
-    { label: "Aug", primary: 88900, secondary: 48600 },
-    { label: "Sep", primary: 94200, secondary: 52100 },
-    { label: "Oct", primary: 112500, secondary: 59800 },
-    { label: "Nov", primary: 108400, secondary: 56400 },
-    { label: "Dec", primary: totalBilled, secondary: totalExpenses },
-  ];
+  const monthBucket = new Map<string, { primary: number; secondary: number }>();
+  for (const { order, totals } of totalsList) {
+    const key = order.orderDate.slice(0, 7) || "Current";
+    const cur = monthBucket.get(key) ?? { primary: 0, secondary: 0 };
+    cur.primary = roundMoney(cur.primary + totals.grandTotal);
+    monthBucket.set(key, cur);
+  }
+  for (const exp of state.expenses) {
+    const key = exp.expenseDate.slice(0, 7) || "Current";
+    const cur = monthBucket.get(key) ?? { primary: 0, secondary: 0 };
+    cur.secondary = roundMoney(cur.secondary + exp.totalAmount);
+    monthBucket.set(key, cur);
+  }
+  const monthlySeries = Array.from(monthBucket.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .slice(-6)
+    .map(([label, vals]) => ({ label, ...vals }));
 
   // Material revenue share from active orders
   const materialTotals = new Map<string, number>();
@@ -135,13 +144,13 @@ export default function DashboardPage() {
       {/* Charts Row */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5 lg:col-span-2">
-          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="mb-2 flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
                 Revenue vs Operating Expenses
               </h2>
               <p className="text-xs text-[var(--ink-muted)]">
-                6-month studio trend (INR)
+                Monthly studio trend (INR)
               </p>
             </div>
             <Link
@@ -151,7 +160,14 @@ export default function DashboardPage() {
               Full reports <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
-          <BarComparisonChart data={monthlySeries} height={210} />
+          {monthlySeries.length === 0 ? (
+            <EmptyState
+              title="No revenue or expense records yet"
+              description="Create an order or log an expense to view monthly studio trends."
+            />
+          ) : (
+            <BarComparisonChart data={monthlySeries} height={210} />
+          )}
         </div>
 
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5">
@@ -163,7 +179,14 @@ export default function DashboardPage() {
               Ex-GST order line totals
             </p>
           </div>
-          <HorizontalBreakdown items={materialBreakdown} />
+          {materialBreakdown.length === 0 ? (
+            <EmptyState
+              title="No material data yet"
+              description="Material share appears here once orders are created."
+            />
+          ) : (
+            <HorizontalBreakdown items={materialBreakdown} />
+          )}
         </div>
       </section>
 
@@ -184,7 +207,18 @@ export default function DashboardPage() {
             </Link>
           </div>
           <div className="space-y-3">
-            {state.printers.slice(0, 4).map((printer) => (
+            {state.printers.length === 0 ? (
+              <EmptyState
+                title="No printers configured"
+                description="Add your 3D printers to monitor print status and utilization."
+                action={
+                  <Link href="/printers" className={BTN_SECONDARY}>
+                    Add Printer
+                  </Link>
+                }
+              />
+            ) : (
+              state.printers.slice(0, 4).map((printer) => (
               <div
                 key={printer.id}
                 className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-panel)] p-3"
@@ -228,7 +262,8 @@ export default function DashboardPage() {
                   </div>
                 )}
               </div>
-            ))}
+            ))
+            )}
           </div>
         </div>
 
@@ -244,7 +279,20 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          {/* Desktop Table */}
+          {totalsList.length === 0 ? (
+            <EmptyState
+              title="No orders yet"
+              description="Create your first customer order to start tracking production and payments."
+              action={
+                <Link href="/orders/new" className={BTN_PRIMARY}>
+                  <Plus className="h-4 w-4" />
+                  <span>Create Order</span>
+                </Link>
+              }
+            />
+          ) : (
+            <>
+              {/* Desktop Table */}
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -333,6 +381,8 @@ export default function DashboardPage() {
               );
             })}
           </div>
+            </>
+          )}
         </div>
       </section>
 

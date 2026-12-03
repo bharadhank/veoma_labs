@@ -10,6 +10,7 @@ import {
   Badge,
   BTN_PRIMARY,
   BTN_SECONDARY,
+  EmptyState,
   INPUT_CLS,
   LABEL_CLS,
   PageHeader,
@@ -24,10 +25,10 @@ export default function CalculatorPage() {
     state.materials.find((m) => m.materialType === selectedMaterial) ??
     state.materials[0];
 
-  const [partName, setPartName] = useState("Motor Mount Bracket");
-  const [quantity, setQuantity] = useState(5);
-  const [weightGrams, setWeightGrams] = useState(85);
-  const [printTimeHours, setPrintTimeHours] = useState(3.2);
+  const [partName, setPartName] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [weightGrams, setWeightGrams] = useState(0);
+  const [printTimeHours, setPrintTimeHours] = useState(0);
   const [costPerKg, setCostPerKg] = useState(profile.costPerKg);
   const [wastagePct, setWastagePct] = useState(profile.defaultWastagePct);
   const [powerWatts, setPowerWatts] = useState(profile.avgPowerWatts);
@@ -37,11 +38,11 @@ export default function CalculatorPage() {
   const [machineRatePerHr, setMachineRatePerHr] = useState(
     profile.machineRatePerHour
   );
-  const [laborHours, setLaborHours] = useState(0.5);
+  const [laborHours, setLaborHours] = useState(0);
   const [laborRatePerHr, setLaborRatePerHr] = useState(
     state.settings.defaultLaborRatePerHr
   );
-  const [packagingPerOrder, setPackagingPerOrder] = useState(120);
+  const [packagingPerOrder, setPackagingPerOrder] = useState(0);
   const [marginPct, setMarginPct] = useState(profile.defaultMarginPct);
   const [gstRate, setGstRate] = useState(state.settings.defaultGstRate);
 
@@ -408,7 +409,14 @@ export default function CalculatorPage() {
         <h2 className="mb-3 text-sm font-semibold">
           Saved Material Quotes (PLA, ABS, PETG, TPU)
         </h2>
-        <div className="hidden md:block overflow-x-auto">
+        {state.savedEstimates.length === 0 ? (
+          <EmptyState
+            title="No saved quotes yet"
+            description="Enter part weight and print time above, then click Save Quote to store estimates here."
+          />
+        ) : (
+          <>
+            <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-[var(--border-subtle)] text-xs text-[var(--ink-muted)]">
@@ -469,6 +477,8 @@ export default function CalculatorPage() {
             </div>
           ))}
         </div>
+          </>
+        )}
       </section>
     </div>
   );

@@ -6,7 +6,7 @@ import { Download } from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
 import { computeOrderTotals } from "@/lib/demo-data";
 import { formatInr, roundMoney } from "@/lib/finance";
-import { Badge, BTN_SECONDARY, PageHeader, StatCard } from "@/components/ui";
+import { Badge, BTN_SECONDARY, EmptyState, PageHeader, StatCard } from "@/components/ui";
 
 export default function GstPage() {
   const { state, notify } = useDemoStore();
@@ -82,7 +82,14 @@ export default function GstPage() {
         />
       </div>
 
-      {/* Desktop Table */}
+      {rows.length === 0 ? (
+        <EmptyState
+          title="No GST invoices yet"
+          description="Taxable value, CGST/SGST, and IGST breakdowns populate automatically as orders are created."
+        />
+      ) : (
+        <>
+          {/* Desktop Table */}
       <div className="hidden lg:block overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -174,6 +181,8 @@ export default function GstPage() {
           </div>
         ))}
       </div>
+        </>
+      )}
     </div>
   );
 }

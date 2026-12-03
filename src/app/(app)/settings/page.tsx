@@ -33,7 +33,7 @@ export default function SettingsPage() {
             className={BTN_SECONDARY}
           >
             <RotateCcw className="h-4 w-4" />
-            <span>Reset Demo Data</span>
+            <span>Clear Workspace Data</span>
           </button>
         }
       />

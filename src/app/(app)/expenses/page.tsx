@@ -9,6 +9,7 @@ import {
   Badge,
   BTN_PRIMARY,
   BTN_SECONDARY,
+  EmptyState,
   INPUT_CLS,
   LABEL_CLS,
   Modal,
@@ -139,7 +140,20 @@ export default function ExpensesPage() {
         </div>
       </div>
 
-      {/* Desktop Table */}
+      {filtered.length === 0 ? (
+        <EmptyState
+          title="No expenses logged yet"
+          description="Record studio electricity, rent, packaging, or maintenance bills with optional receipt photos."
+          action={
+            <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+              <Plus className="h-4 w-4" />
+              <span>Log Expense</span>
+            </button>
+          }
+        />
+      ) : (
+        <>
+          {/* Desktop Table */}
       <div className="hidden lg:block overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -218,6 +232,8 @@ export default function ExpensesPage() {
           </div>
         ))}
       </div>
+        </>
+      )}
 
       <Modal
         open={open}

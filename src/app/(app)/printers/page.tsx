@@ -9,6 +9,7 @@ import {
   Badge,
   BTN_PRIMARY,
   BTN_SECONDARY,
+  EmptyState,
   INPUT_CLS,
   LABEL_CLS,
   Modal,
@@ -104,7 +105,19 @@ export default function PrintersPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {filtered.length === 0 ? (
+        <EmptyState
+          title="No printers registered"
+          description="Add your 3D printers to monitor fleet status, nozzle size, wattage, and depreciation rates."
+          action={
+            <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+              <Plus className="h-4 w-4" />
+              <span>Add Printer</span>
+            </button>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {filtered.map((printer) => {
           const workshop = state.workshops.find(
             (w) => w.id === printer.workshopId
@@ -205,6 +218,7 @@ export default function PrintersPage() {
           );
         })}
       </div>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Add 3D Printer">
         <form onSubmit={handleAddPrinter} className="space-y-3.5">

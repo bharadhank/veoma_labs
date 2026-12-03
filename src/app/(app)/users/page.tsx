@@ -8,6 +8,7 @@ import {
   Badge,
   BTN_PRIMARY,
   BTN_SECONDARY,
+  EmptyState,
   INPUT_CLS,
   LABEL_CLS,
   Modal,
@@ -54,7 +55,20 @@ export default function UsersPage() {
         }
       />
 
-      {/* Desktop Table */}
+      {state.users.length === 0 ? (
+        <EmptyState
+          title="No team users added yet"
+          description="Add team members and assign role-based permissions using the matrix below."
+          action={
+            <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+              <Plus className="h-4 w-4" />
+              <span>Add User</span>
+            </button>
+          }
+        />
+      ) : (
+        <>
+          {/* Desktop Table */}
       <div className="hidden lg:block overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -134,6 +148,8 @@ export default function UsersPage() {
           </div>
         ))}
       </div>
+        </>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Add Team User">
         <form onSubmit={handleSubmit} className="space-y-3.5">
