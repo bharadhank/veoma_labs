@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -13,6 +13,7 @@ import {
   ClipboardList,
   Cpu,
   FileSpreadsheet,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -31,6 +32,8 @@ import { NAV_GROUPS, NAV_ITEMS, NavItem } from "@/lib/navigation";
 import { hasPermission, ROLE_LABELS, UserRole } from "@/lib/rbac";
 import { useTheme } from "@/components/theme-provider";
 import { useDemoStore } from "@/components/demo-store";
+import { AppShellSkeleton } from "@/components/skeletons/primitives";
+import { ModuleSkeletonRouter } from "@/components/skeletons/page-skeletons";
 
 const ICON_MAP: Record<NavItem["icon"], React.ComponentType<{ className?: string }>> = {
   dashboard: LayoutDashboard,
@@ -55,17 +58,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
-  const { state, setActiveRole } = useDemoStore();
+  const { state, hydrated, setActiveRole } = useDemoStore();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
+  const [skeletonTargetPath, setSkeletonTargetPath] = useState(pathname);
+  const [previewSkeleton, setPreviewSkeleton] = useState(false);
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevPathRef = useRef(pathname);
 
   const visibleItems = NAV_ITEMS.filter((item) =>
     hasPermission(state.activeRole, item.module, "view")
   );
 
+  const triggerRouteSkeleton = (targetHref: string) => {
+    setSkeletonTargetPath(targetHref);
+    setIsNavigating(true);
+    if (navTimerRef.current) clearTimeout(navTimerRef.current);
+    navTimerRef.current = setTimeout(() => {
+      setIsNavigating(false);
+    }, 380);
+  };
+
   useEffect(() => {
     setMobileDrawerOpen(false);
+    if (prevPathRef.current !== pathname) {
+      prevPathRef.current = pathname;
+      triggerRouteSkeleton(pathname);
+    }
   }, [pathname]);
+
+  useEffect(() => {
+    return () => {
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -111,6 +138,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  onClick={() => {
+                    if (!active) triggerRouteSkeleton(item.href);
+                    setMobileDrawerOpen(false);
+                  }}
                   title={compact ? item.label : undefined}
                   className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                     active
@@ -127,6 +158,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       );
     });
+
+  if (!hydrated) {
+    return (
+      <AppShellSkeleton>
+        <ModuleSkeletonRouter pathname={pathname} />
+      </AppShellSkeleton>
+    );
+  }
 
   return (
     <div className="flex min-h-screen w-full bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
@@ -348,6 +387,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
+              onClick={() => setPreviewSkeleton((prev) => !prev)}
+              aria-pressed={previewSkeleton}
+              aria-label="Toggle skeleton loading preview"
+              title={
+                previewSkeleton
+                  ? "Exit Skeleton Preview"
+                  : "Preview Page Skeleton"
+              }
+              className={`flex h-11 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+                previewSkeleton
+                  ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                  : "border-[var(--border-subtle)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]"
+              }`}
+            >
+              <Layers className="h-4 w-4 shrink-0" />
+              <span className="hidden md:inline">
+                {previewSkeleton ? "Exit Skeleton" : "Skeleton"}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
               title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
@@ -363,7 +424,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="min-w-0 flex-1 px-3 py-4 sm:px-5 sm:py-5 lg:px-6 lg:py-6">
-          <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+          <div className="mx-auto w-full max-w-[1440px]">
+            {previewSkeleton || isNavigating ? (
+              <ModuleSkeletonRouter
+                pathname={previewSkeleton ? pathname : skeletonTargetPath}
+              />
+            ) : (
+              <div key={pathname} className="sk-fade-in">
+                {children}
+              </div>
+            )}
+          </div>
         </main>
       </div>
     </div>
