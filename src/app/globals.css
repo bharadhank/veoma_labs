@@ -1,0 +1,193 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --surface-canvas: #f8fafc;
+  --surface-panel: #f1f5f9;
+  --surface-card: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-hover: #e2e8f0;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --ink-primary: #0f172a;
+  --ink-secondary: #334155;
+  --ink-muted: #64748b;
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-soft: #eff6ff;
+  --accent-ink: #ffffff;
+  --success: #059669;
+  --success-soft: #ecfdf5;
+  --warning: #d97706;
+  --warning-soft: #fffbeb;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --ring-focus: rgba(29, 78, 216, 0.35);
+  --sk-surface: #ffffff;
+  --sk-panel: #f6f7f9;
+  --sk-border: #e5e8ed;
+  --sk-base: #e7ebf0;
+  --sk-strong: #cdd4de;
+  --sk-highlight: #f5f7fa;
+  --sk-active-bg: #f3f5f8;
+}
+
+.dark {
+  --surface-canvas: #0b1120;
+  --surface-panel: #0f172a;
+  --surface-card: #111c2e;
+  --surface-elevated: #17253d;
+  --surface-hover: #1e293b;
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
+  --ink-primary: #f8fafc;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --accent: #2563eb;
+  --accent-hover: #3b82f6;
+  --accent-soft: rgba(37, 99, 235, 0.16);
+  --accent-ink: #ffffff;
+  --success: #10b981;
+  --success-soft: rgba(16, 185, 129, 0.14);
+  --warning: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --ring-focus: rgba(59, 130, 246, 0.45);
+  --sk-surface: #111c2e;
+  --sk-panel: #162338;
+  --sk-border: #1e2d45;
+  --sk-base: #1d2b40;
+  --sk-strong: #2a3c58;
+  --sk-highlight: #2d4160;
+  --sk-active-bg: #18263b;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    font-family: "IBM Plex Sans", "Segoe UI", -apple-system, BlinkMacSystemFont,
+      "Helvetica Neue", Arial, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--ink-primary);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle themed scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 9999px;
+}
+
+/* ============================================================================
+   VEOMA LABS — Skeleton Loading System (Pure CSS3 Shimmer & Surfaces)
+   ============================================================================ */
+
+@keyframes sk-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes sk-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sk {
+  background-color: var(--sk-base);
+  background-image: linear-gradient(
+    90deg,
+    var(--sk-base) 0%,
+    var(--sk-highlight) 50%,
+    var(--sk-base) 100%
+  );
+  background-size: 200% 100%;
+  animation: sk-shimmer 1.65s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+.sk-strong {
+  background-color: var(--sk-strong);
+  background-image: linear-gradient(
+    90deg,
+    var(--sk-strong) 0%,
+    var(--sk-base) 50%,
+    var(--sk-strong) 100%
+  );
+  background-size: 200% 100%;
+  animation: sk-shimmer 1.65s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+.sk-pill {
+  border-radius: 9999px;
+}
+
+.sk-circle {
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.sk-card {
+  background-color: var(--sk-surface);
+  border: 1px solid var(--sk-border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.sk-fade-in {
+  animation: sk-fade-in 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk,
+  .sk-strong {
+    animation: none;
+    background-image: none;
+  }
+  .sk-fade-in {
+    animation: none;
+  }
+}

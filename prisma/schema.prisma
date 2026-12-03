@@ -1,0 +1,668 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  OPERATOR
+  ACCOUNTANT
+  VIEWER
+}
+
+enum OrderStatus {
+  DRAFT
+  QUOTED
+  CONFIRMED
+  IN_PRODUCTION
+  POST_PROCESSING
+  QUALITY_CHECK
+  READY
+  DISPATCHED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  OVERPAID
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CARD
+  CHEQUE
+  OTHER
+}
+
+enum GstSupplyType {
+  INTRA_STATE // CGST + SGST
+  INTER_STATE // IGST
+  EXEMPT      // 0% GST / Export / Exempt
+}
+
+enum MaterialType {
+  PLA
+  ABS
+  PETG
+  TPU
+  RESIN
+  NYLON
+  ASA
+  CARBON_FIBER
+  OTHER
+}
+
+enum PrinterStatus {
+  IDLE
+  PRINTING
+  MAINTENANCE
+  OFFLINE
+}
+
+enum PrintJobStatus {
+  QUEUED
+  PRINTING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum InventoryCategory {
+  FILAMENT
+  RESIN
+  SPARE_PART
+  CONSUMABLE
+  PACKAGING
+  TOOLING
+  OTHER
+}
+
+enum InventoryTxType {
+  PURCHASE
+  ORDER_CONSUMPTION
+  WASTAGE
+  RETURN
+  ADJUSTMENT
+}
+
+enum ExpenseCategory {
+  ELECTRICITY
+  RENT
+  MAINTENANCE
+  FILAMENT_ADHOC
+  PACKAGING
+  SHIPPING
+  MARKETING
+  SOFTWARE
+  TRAVEL
+  OFFICE_SUPPLIES
+  OUTSOURCED_WORK
+  OTHER
+}
+
+enum SalaryStatus {
+  PENDING
+  PAID
+  PARTIAL
+  CANCELLED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  STATUS_CHANGE
+  LOGIN
+  LOGOUT
+  EXPORT
+  SETTINGS_UPDATE
+}
+
+// ============================================================================
+// 1. AUTHENTICATION, RBAC & AUDIT LOGS
+// ============================================================================
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  phone        String?
+  passwordHash String
+  role         UserRole  @default(OPERATOR)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  createdOrders      Order[]          @relation("OrderCreatedBy")
+  recordedPayments   OrderPayment[]   @relation("PaymentRecordedBy")
+  recordedExpenses   DailyExpense[]   @relation("ExpenseRecordedBy")
+  inventoryTxs       InventoryTransaction[] @relation("InventoryTxBy")
+  salaryPayments     SalaryPayment[]  @relation("SalaryProcessedBy")
+  auditLogs          AuditLog[]       @relation("AuditActor")
+  costEstimates      CostEstimate[]   @relation("EstimateCreatedBy")
+
+  @@index([role])
+  @@index([isActive])
+}
+
+model AuditLog {
+  id          String      @id @default(cuid())
+  actorId     String?
+  actorEmail  String?
+  actorRole   UserRole?
+  action      AuditAction
+  entityType  String
+  entityId    String
+  summary     String
+  beforeData  Json?
+  afterData   Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime    @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+}
+
+// ============================================================================
+// 2. BUSINESS SETTINGS & GST CONFIGURATION
+// ============================================================================
+
+model BusinessSetting {
+  id                    String   @id @default("default")
+  businessName          String   @default("Veoma Labs")
+  legalName             String   @default("Veoma Labs")
+  gstin                 String?
+  pan                   String?
+  stateName             String   @default("Tamil Nadu")
+  stateCode             String   @default("33")
+  address               String?
+  phone                 String?
+  email                 String?
+  currencyCode          String   @default("INR")
+  currencySymbol        String   @default("₹")
+  invoicePrefix         String   @default("VL")
+  nextInvoiceSeq        Int      @default(1)
+  defaultGstRate        Decimal  @default(18.00) @db.Decimal(5, 2)
+  defaultElectricityRate Decimal @default(8.50) @db.Decimal(10, 4) // INR per kWh
+  defaultLaborRatePerHr Decimal  @default(150.00) @db.Decimal(10, 2)
+  defaultWastagePct     Decimal  @default(5.00) @db.Decimal(5, 2)
+  defaultMarginPct      Decimal  @default(35.00) @db.Decimal(5, 2)
+  updatedAt             DateTime @updatedAt
+}
+
+// ============================================================================
+// 3. WORKSHOPS & PRINTERS
+// ============================================================================
+
+model Workshop {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  name         String
+  address      String?
+  city         String?
+  state        String?
+  monthlyRent  Decimal   @default(0) @db.Decimal(12, 2)
+  electricityRatePerKwh Decimal? @db.Decimal(10, 4)
+  isActive     Boolean   @default(true)
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  printers       Printer[]
+  employees      Employee[]
+  orders         Order[]
+  dailyExpenses  DailyExpense[]
+  inventoryItems InventoryItem[]
+
+  @@index([isActive])
+}
+
+model Printer {
+  id                   String        @id @default(cuid())
+  workshopId           String
+  code                 String        @unique
+  name                 String
+  brand                String?
+  model                String
+  serialNumber         String?
+  status               PrinterStatus @default(IDLE)
+  nozzleDiameterMm     Decimal       @default(0.40) @db.Decimal(4, 2)
+  buildVolumeXMm       Int           @default(256)
+  buildVolumeYMm       Int           @default(256)
+  buildVolumeZMm       Int           @default(256)
+  powerRatingWatts     Int           @default(350) // Used for electricity cost calc
+  purchasePrice        Decimal       @default(0) @db.Decimal(12, 2)
+  depreciationPerHour  Decimal       @default(25.00) @db.Decimal(10, 2)
+  maintenancePerHour   Decimal       @default(10.00) @db.Decimal(10, 2)
+  totalPrintHours      Decimal       @default(0) @db.Decimal(10, 2)
+  lastMaintenanceAt    DateTime?
+  notes                String?
+  isActive             Boolean       @default(true)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  workshop        Workshop                @relation(fields: [workshopId], references: [id], onDelete: Restrict)
+  printJobs       PrintJob[]
+  maintenanceLogs PrinterMaintenanceLog[]
+
+  @@index([workshopId])
+  @@index([status])
+}
+
+model PrinterMaintenanceLog {
+  id          String   @id @default(cuid())
+  printerId   String
+  performedAt DateTime @default(now())
+  title       String
+  description String?
+  cost        Decimal  @default(0) @db.Decimal(12, 2)
+  performedBy String?
+  nextDueHours Decimal? @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+
+  printer Printer @relation(fields: [printerId], references: [id], onDelete: Restrict)
+
+  @@index([printerId])
+}
+
+// ============================================================================
+// 4. CUSTOMERS
+// ============================================================================
+
+model Customer {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  name            String
+  companyName     String?
+  phone           String
+  email           String?
+  gstin           String?
+  billingAddress  String?
+  shippingAddress String?
+  city            String?
+  stateName       String?
+  stateCode       String?
+  pincode         String?
+  notes           String?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  orders Order[]
+
+  @@index([phone])
+  @@index([name])
+  @@index([gstin])
+}
+
+// ============================================================================
+// 5. MATERIAL PROFILES & PRODUCTION COST CALCULATOR
+// ============================================================================
+
+model MaterialProfile {
+  id                    String       @id @default(cuid())
+  materialType          MaterialType @unique
+  displayName           String       // e.g., "PLA Standard", "ABS Industrial", "PETG Tough", "TPU 95A"
+  costPerKg             Decimal      @db.Decimal(10, 2)
+  densityGPerCm3        Decimal      @default(1.24) @db.Decimal(6, 3)
+  defaultWastagePct     Decimal      @default(5.00) @db.Decimal(5, 2)
+  avgPowerWatts         Int          @default(180)
+  machineRatePerHour    Decimal      @default(40.00) @db.Decimal(10, 2)
+  postProcessingPerUnit Decimal      @default(0) @db.Decimal(10, 2)
+  defaultMarginPct      Decimal      @default(35.00) @db.Decimal(5, 2)
+  defaultGstRate        Decimal      @default(18.00) @db.Decimal(5, 2)
+  hsnCode               String       @default("39269099")
+  isActive              Boolean      @default(true)
+  updatedAt             DateTime     @updatedAt
+
+  costEstimates CostEstimate[]
+}
+
+model CostEstimate {
+  id                    String       @id @default(cuid())
+  estimateNumber        String       @unique
+  createdById           String?
+  materialProfileId     String?
+  materialType          MaterialType
+  partName              String
+  quantity              Int          @default(1)
+
+  // Inputs
+  filamentWeightGrams   Decimal      @db.Decimal(10, 2) // Per unit or total based on unit inputs
+  printTimeHours        Decimal      @db.Decimal(10, 2)
+  wastagePct            Decimal      @default(5.00) @db.Decimal(5, 2)
+  filamentCostPerKg     Decimal      @db.Decimal(10, 2)
+  electricityRatePerKwh Decimal      @db.Decimal(10, 4)
+  printerPowerWatts     Int          @default(200)
+  machineRatePerHour    Decimal      @db.Decimal(10, 2)
+  laborHours            Decimal      @default(0) @db.Decimal(10, 2)
+  laborRatePerHour      Decimal      @default(0) @db.Decimal(10, 2)
+  packagingCost         Decimal      @default(0) @db.Decimal(10, 2)
+  otherCost             Decimal      @default(0) @db.Decimal(10, 2)
+  marginPct             Decimal      @default(35.00) @db.Decimal(5, 2)
+  gstRate               Decimal      @default(18.00) @db.Decimal(5, 2)
+
+  // Computed Snapshot
+  materialCost          Decimal      @db.Decimal(12, 2)
+  wastageCost           Decimal      @db.Decimal(12, 2)
+  electricityCost       Decimal      @db.Decimal(12, 2)
+  machineCost           Decimal      @db.Decimal(12, 2)
+  laborCost             Decimal      @db.Decimal(12, 2)
+  totalProductionCost   Decimal      @db.Decimal(12, 2)
+  sellingPriceExGst     Decimal      @db.Decimal(12, 2)
+  gstAmount             Decimal      @db.Decimal(12, 2)
+  finalPriceIncGst      Decimal      @db.Decimal(12, 2)
+  notes                 String?
+  createdAt             DateTime     @default(now())
+
+  createdBy       User?            @relation("EstimateCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  materialProfile MaterialProfile? @relation(fields: [materialProfileId], references: [id], onDelete: SetNull)
+  orderItems      OrderItem[]
+
+  @@index([materialType])
+  @@index([createdAt])
+}
+
+// ============================================================================
+// 6. ORDERS, LINE ITEMS, PAYMENTS, ATTACHMENTS & PRINT JOBS
+// ============================================================================
+
+model Order {
+  id               String        @id @default(cuid())
+  orderNumber      String        @unique
+  invoiceNumber    String?       @unique
+  customerId       String
+  workshopId       String?
+  createdById      String?
+  status           OrderStatus   @default(CONFIRMED)
+  paymentStatus    PaymentStatus @default(UNPAID)
+  orderDate        DateTime      @default(now())
+  dueDate          DateTime?
+  completedAt      DateTime?
+
+  // GST & Financial Breakdown (Server-calculated & stored as snapshot)
+  gstSupplyType    GstSupplyType @default(INTRA_STATE)
+  isGstInvoice     Boolean       @default(true)
+  subtotal         Decimal       @db.Decimal(12, 2) // Sum of line items before discount & GST
+  discountAmount   Decimal       @default(0) @db.Decimal(12, 2)
+  shippingCharge   Decimal       @default(0) @db.Decimal(12, 2)
+  taxableAmount    Decimal       @db.Decimal(12, 2) // subtotal - discount + shipping
+  cgstAmount       Decimal       @default(0) @db.Decimal(12, 2)
+  sgstAmount       Decimal       @default(0) @db.Decimal(12, 2)
+  igstAmount       Decimal       @default(0) @db.Decimal(12, 2)
+  taxTotal         Decimal       @default(0) @db.Decimal(12, 2)
+  grandTotal       Decimal       @db.Decimal(12, 2)
+  paidAmount       Decimal       @default(0) @db.Decimal(12, 2)
+  estimatedCost    Decimal       @default(0) @db.Decimal(12, 2)
+  actualCost       Decimal       @default(0) @db.Decimal(12, 2)
+
+  notes            String?
+  internalNotes    String?
+  cancelledReason  String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  customer      Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  workshop      Workshop?         @relation(fields: [workshopId], references: [id], onDelete: SetNull)
+  createdBy     User?             @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  items         OrderItem[]
+  payments      OrderPayment[]
+  attachments   OrderAttachment[]
+  printJobs     PrintJob[]
+  inventoryTxs  InventoryTransaction[]
+
+  @@index([customerId])
+  @@index([workshopId])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([orderDate])
+}
+
+model OrderItem {
+  id              String        @id @default(cuid())
+  orderId         String
+  costEstimateId  String?
+  itemName        String
+  description     String?
+  materialType    MaterialType?
+  color           String?
+  hsnCode         String        @default("39269099")
+  quantity        Int           @default(1)
+  weightGrams     Decimal       @default(0) @db.Decimal(10, 2)
+  printHours      Decimal       @default(0) @db.Decimal(10, 2)
+  unitPrice       Decimal       @db.Decimal(12, 2) // Ex-GST unit selling price
+  gstRate         Decimal       @default(18.00) @db.Decimal(5, 2)
+  lineSubtotal    Decimal       @db.Decimal(12, 2) // quantity * unitPrice
+  lineTaxAmount   Decimal       @db.Decimal(12, 2)
+  lineTotal       Decimal       @db.Decimal(12, 2)
+  unitProdCost    Decimal       @default(0) @db.Decimal(12, 2)
+  totalProdCost   Decimal       @default(0) @db.Decimal(12, 2)
+  createdAt       DateTime      @default(now())
+
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  costEstimate CostEstimate? @relation(fields: [costEstimateId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+}
+
+model OrderPayment {
+  id           String        @id @default(cuid())
+  orderId      String
+  recordedById String?
+  paymentDate  DateTime      @default(now())
+  amount       Decimal       @db.Decimal(12, 2) // Positive for payment, negative or isRefund=true for refund
+  isRefund     Boolean       @default(false)
+  isVoided     Boolean       @default(false)
+  method       PaymentMethod @default(UPI)
+  referenceNo  String?
+  notes        String?
+  createdAt    DateTime      @default(now())
+
+  order      Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  recordedBy User? @relation("PaymentRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([paymentDate])
+}
+
+model OrderAttachment {
+  id         String   @id @default(cuid())
+  orderId    String
+  fileName   String
+  fileUrl    String
+  mimeType   String
+  sizeBytes  Int
+  caption    String?
+  uploadedAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model PrintJob {
+  id                String         @id @default(cuid())
+  orderId           String
+  printerId         String
+  jobName           String
+  materialType      MaterialType
+  estimatedHours    Decimal        @default(0) @db.Decimal(10, 2)
+  actualHours       Decimal        @default(0) @db.Decimal(10, 2)
+  estimatedGrams    Decimal        @default(0) @db.Decimal(10, 2)
+  actualGrams       Decimal        @default(0) @db.Decimal(10, 2)
+  status            PrintJobStatus @default(QUEUED)
+  startedAt         DateTime?
+  completedAt       DateTime?
+  failureReason     String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  printer Printer @relation(fields: [printerId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([printerId])
+  @@index([status])
+}
+
+// ============================================================================
+// 7. INVENTORY & LEDGER TRANSACTIONS
+// ============================================================================
+
+model InventoryItem {
+  id               String            @id @default(cuid())
+  sku              String            @unique
+  name             String
+  category         InventoryCategory @default(FILAMENT)
+  materialType     MaterialType?
+  brand            String?
+  color            String?
+  unit             String            @default("grams") // grams, ml, pcs, rolls
+  currentStock     Decimal           @default(0) @db.Decimal(12, 2)
+  reorderLevel     Decimal           @default(500) @db.Decimal(12, 2)
+  unitCost         Decimal           @default(0) @db.Decimal(10, 4) // Cost per unit (e.g., per gram)
+  workshopId       String?
+  supplierName     String?
+  isActive         Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  workshop     Workshop?              @relation(fields: [workshopId], references: [id], onDelete: SetNull)
+  transactions InventoryTransaction[]
+
+  @@index([category])
+  @@index([materialType])
+  @@index([workshopId])
+}
+
+model InventoryTransaction {
+  id               String          @id @default(cuid())
+  itemId           String
+  orderId          String?
+  recordedById     String?
+  txType           InventoryTxType
+  quantityDelta    Decimal         @db.Decimal(12, 2) // + for purchase/return, - for consumption/wastage
+  unitCost         Decimal         @default(0) @db.Decimal(10, 4)
+  totalCostExGst   Decimal         @default(0) @db.Decimal(12, 2)
+  gstAmount        Decimal         @default(0) @db.Decimal(12, 2)
+  isItcEligible    Boolean         @default(false)
+  supplierInvoice  String?
+  notes            String?
+  txDate           DateTime        @default(now())
+  createdAt        DateTime        @default(now())
+
+  item       InventoryItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  order      Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  recordedBy User?         @relation("InventoryTxBy", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([itemId])
+  @@index([orderId])
+  @@index([txDate])
+}
+
+// ============================================================================
+// 8. DAILY EXPENSES (OPERATING & WORKSHOP EXPENSES)
+// ============================================================================
+
+model DailyExpense {
+  id             String          @id @default(cuid())
+  expenseNumber  String          @unique
+  workshopId     String?
+  recordedById   String?
+  expenseDate    DateTime        @default(now())
+  category       ExpenseCategory
+  title          String
+  vendorName     String?
+  vendorGstin    String?
+  amountExGst    Decimal         @db.Decimal(12, 2)
+  gstAmount      Decimal         @default(0) @db.Decimal(12, 2)
+  totalAmount    Decimal         @db.Decimal(12, 2)
+  isItcEligible  Boolean         @default(false)
+  paymentMethod  PaymentMethod   @default(UPI)
+  referenceNo    String?
+  receiptImageUrl String?
+  notes          String?
+  isVoided       Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  workshop   Workshop? @relation(fields: [workshopId], references: [id], onDelete: SetNull)
+  recordedBy User?     @relation("ExpenseRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([expenseDate])
+  @@index([category])
+  @@index([workshopId])
+}
+
+// ============================================================================
+// 9. EMPLOYEES & SALARIES
+// ============================================================================
+
+model Employee {
+  id             String   @id @default(cuid())
+  employeeCode   String   @unique
+  name           String
+  phone          String
+  email          String?
+  designation    String
+  workshopId     String?
+  monthlySalary  Decimal  @db.Decimal(12, 2)
+  joinDate       DateTime @default(now())
+  upiId          String?
+  bankAccount    String?
+  isActive       Boolean  @default(true)
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workshop       Workshop?       @relation(fields: [workshopId], references: [id], onDelete: SetNull)
+  salaryPayments SalaryPayment[]
+
+  @@index([workshopId])
+  @@index([isActive])
+}
+
+model SalaryPayment {
+  id            String        @id @default(cuid())
+  employeeId    String
+  processedById String?
+  month         Int           // 1 - 12
+  year          Int
+  baseSalary    Decimal       @db.Decimal(12, 2)
+  overtimeBonus Decimal       @default(0) @db.Decimal(12, 2)
+  deductions    Decimal       @default(0) @db.Decimal(12, 2)
+  netPaid       Decimal       @db.Decimal(12, 2)
+  status        SalaryStatus  @default(PAID)
+  paymentMethod PaymentMethod @default(BANK_TRANSFER)
+  paymentDate   DateTime      @default(now())
+  referenceNo   String?
+  notes         String?
+  createdAt     DateTime      @default(now())
+
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  processedBy User?    @relation("SalaryProcessedBy", fields: [processedById], references: [id], onDelete: SetNull)
+
+  @@unique([employeeId, month, year])
+  @@index([year, month])
+}
