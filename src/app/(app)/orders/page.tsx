@@ -213,7 +213,7 @@ export default function OrdersPage() {
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-sm font-bold text-[var(--accent)]">
+                        <div className="text-sm font-bold text-[var(--accent-text)]">
                           {order.orderNumber}
                         </div>
                         <div className="text-xs text-[var(--ink-muted)]">

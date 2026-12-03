@@ -77,8 +77,8 @@ export default function DashboardPage() {
     PLA: "bg-[var(--accent)]",
     PETG: "bg-[var(--success)]",
     ABS: "bg-[var(--warning)]",
-    TPU: "bg-sky-500",
-    RESIN: "bg-indigo-500",
+    TPU: "bg-stone-500",
+    RESIN: "bg-amber-700",
   };
   const materialBreakdown = Array.from(materialTotals.entries())
     .sort((a, b) => b[1] - a[1])
@@ -155,7 +155,7 @@ export default function DashboardPage() {
             </div>
             <Link
               href="/reports"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent-text)] hover:underline"
             >
               Full reports <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -196,12 +196,12 @@ export default function DashboardPage() {
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Cpu className="h-4 w-4 text-[var(--accent)]" />
+              <Cpu className="h-4 w-4 text-[var(--accent-text)]" />
               <h2 className="text-sm font-semibold">Live Printer Queue</h2>
             </div>
             <Link
               href="/printers"
-              className="text-xs font-medium text-[var(--accent)] hover:underline"
+              className="text-xs font-medium text-[var(--accent-text)] hover:underline"
             >
               Manage
             </Link>
@@ -273,7 +273,7 @@ export default function DashboardPage() {
             <h2 className="text-sm font-semibold">Recent Orders</h2>
             <Link
               href="/orders"
-              className="text-xs font-medium text-[var(--accent)] hover:underline"
+              className="text-xs font-medium text-[var(--accent-text)] hover:underline"
             >
               View all orders
             </Link>
@@ -314,7 +314,7 @@ export default function DashboardPage() {
                       <td className="py-3 font-medium">
                         <Link
                           href={`/orders/view?id=${order.id}`}
-                          className="text-[var(--accent)] hover:underline"
+                          className="text-[var(--accent-text)] hover:underline"
                         >
                           {order.orderNumber}
                         </Link>
@@ -359,7 +359,7 @@ export default function DashboardPage() {
                   className="block rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-panel)] p-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-[var(--accent)]">
+                    <span className="text-sm font-semibold text-[var(--accent-text)]">
                       {order.orderNumber}
                     </span>
                     <Badge variant={statusTone(order.status)}>
@@ -406,7 +406,7 @@ export default function DashboardPage() {
           href="/gst"
           className="flex min-h-[64px] items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 hover:bg-[var(--surface-panel)]"
         >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent-text)]">
             <ReceiptIndianRupee className="h-5 w-5" />
           </span>
           <div className="min-w-0">

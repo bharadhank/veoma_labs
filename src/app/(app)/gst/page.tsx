@@ -111,7 +111,7 @@ export default function GstPage() {
                   <td className="px-4 py-3.5 font-semibold">
                     <Link
                       href={`/orders/view?id=${order.id}`}
-                      className="text-[var(--accent)] hover:underline"
+                      className="text-[var(--accent-text)] hover:underline"
                     >
                       {order.invoiceNumber}
                     </Link>
@@ -162,7 +162,7 @@ export default function GstPage() {
               <div>
                 <Link
                   href={`/orders/view?id=${order.id}`}
-                  className="text-sm font-bold text-[var(--accent)]"
+                  className="text-sm font-bold text-[var(--accent-text)]"
                 >
                   {order.invoiceNumber}
                 </Link>

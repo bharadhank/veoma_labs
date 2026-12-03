@@ -159,14 +159,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         : "h-9 px-2.5 text-[13px]"
                   } ${
                     active
-                      ? "border-[var(--accent)]/25 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]"
+                      ? "border-[var(--accent)]/25 bg-[var(--accent-soft)] font-semibold text-[var(--accent-text)]"
                       : "border-transparent font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-panel)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
                       active
-                        ? "text-[var(--accent)]"
+                        ? "text-[var(--accent-text)]"
                         : "text-[var(--ink-muted)] group-hover:text-[var(--ink-primary)]"
                     }`}
                   />
@@ -260,7 +260,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {!sidebarCollapsed ? (
             <div className="space-y-2">
               <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent)]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-text)]">
                   {initials}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -353,7 +353,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="border-t border-[var(--border-subtle)] p-3">
               <div className="space-y-2.5">
                 <div className="flex items-center gap-2.5 px-1">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent)]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent-text)]">
                     {initials}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -437,7 +437,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }
               className={`flex h-11 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
                 previewSkeleton
-                  ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                  ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
                   : "border-[var(--border-subtle)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]"
               }`}
             >

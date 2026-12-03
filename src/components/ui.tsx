@@ -76,7 +76,7 @@ export function Badge({
   const styles: Record<BadgeVariant, string> = {
     neutral:
       "border-[var(--border-subtle)] bg-[var(--surface-panel)] text-[var(--ink-secondary)]",
-    info: "border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--accent)]",
+    info: "border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--accent-text)]",
     success:
       "border-[var(--success)]/25 bg-[var(--success-soft)] text-[var(--success)]",
     warning:

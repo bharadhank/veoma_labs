@@ -379,7 +379,7 @@ export default function InventoryPage() {
               onClick={() => setTxType("IN")}
               className={`min-h-11 rounded-lg border text-sm font-medium ${
                 txType === "IN"
-                  ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                  ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
                   : "border-[var(--border-subtle)] bg-[var(--surface-panel)]"
               }`}
             >

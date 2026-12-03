@@ -416,7 +416,7 @@ function NewOrderForm() {
             <div className="space-y-4">
               <div>
                 <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--surface-panel)] px-4 text-sm font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]">
-                  <Camera className="h-4 w-4 text-[var(--accent)]" />
+                  <Camera className="h-4 w-4 text-[var(--accent-text)]" />
                   <span>Upload or Capture Part Photo</span>
                   <input
                     type="file"

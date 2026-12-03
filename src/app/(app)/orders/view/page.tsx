@@ -305,7 +305,7 @@ function OrderDetailsInner() {
                   setPayAmount(String(totals.balanceDue));
                   setPayOpen(true);
                 }}
-                className="text-xs font-semibold text-[var(--accent)] hover:underline"
+                className="text-xs font-semibold text-[var(--accent-text)] hover:underline"
               >
                 + Add Payment
               </button>
@@ -342,7 +342,7 @@ function OrderDetailsInner() {
 
         <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5">
           <div className="mb-3 flex items-center gap-2">
-            <ImagePlus className="h-4 w-4 text-[var(--accent)]" />
+            <ImagePlus className="h-4 w-4 text-[var(--accent-text)]" />
             <h2 className="text-sm font-semibold">Part Reference Images</h2>
           </div>
           {order.attachments.length === 0 ? (

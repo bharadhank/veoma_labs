@@ -341,7 +341,7 @@ export default function ExpensesPage() {
 
           <div>
             <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--surface-panel)] px-4 text-xs font-medium hover:bg-[var(--surface-hover)]">
-              <Camera className="h-4 w-4 text-[var(--accent)]" />
+              <Camera className="h-4 w-4 text-[var(--accent-text)]" />
               <span>Attach / Capture Receipt Photo</span>
               <input
                 type="file"

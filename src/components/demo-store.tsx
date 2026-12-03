@@ -511,7 +511,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
               className="flex items-center gap-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-2.5 text-sm shadow-lg"
             >
               {toast.tone === "info" ? (
-                <Info className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                <Info className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
               ) : (
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
               )}

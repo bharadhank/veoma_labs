@@ -4,14 +4,11 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  Calculator,
-  Cpu,
   Eye,
   EyeOff,
   Lock,
   Mail,
   Moon,
-  ReceiptIndianRupee,
   Sun,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
@@ -22,24 +19,6 @@ const ROLES: Array<{ role: UserRole; shortLabel: string }> = [
   { role: "MANAGER", shortLabel: "Manager" },
   { role: "OPERATOR", shortLabel: "Operator" },
   { role: "ACCOUNTANT", shortLabel: "Accountant" },
-];
-
-const CAPABILITIES = [
-  {
-    icon: ReceiptIndianRupee,
-    title: "Orders & GST Invoicing",
-    desc: "CGST, SGST, and IGST splits reconciled with payment ledgers.",
-  },
-  {
-    icon: Calculator,
-    title: "Production Costing",
-    desc: "PLA, ABS, PETG, TPU, and resin batch quotes with power & depreciation.",
-  },
-  {
-    icon: Cpu,
-    title: "Fleet, Inventory & Payroll",
-    desc: "Workshop printers, immutable spool ledgers, and monthly staff payouts.",
-  },
 ];
 
 const STORAGE_KEY = "veoma-labs-ui-v2";
@@ -86,110 +65,29 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[var(--surface-canvas)] text-[var(--ink-primary)] lg:grid lg:grid-cols-12">
-      {/* Left Precision Studio Panel (Desktop 1024px+) */}
-      <aside className="relative hidden overflow-hidden bg-[#0b1324] text-slate-100 lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:p-10 xl:col-span-6 xl:p-14">
-        {/* Subtle technical blueprint grid */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)",
-            backgroundSize: "40px 40px",
-          }}
-        />
-
-        {/* Top Brand Mark */}
-        <div className="relative z-10 flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#2563eb] text-sm font-bold tracking-tight text-white">
+    <div className="flex min-h-screen w-full flex-col justify-between bg-[var(--surface-canvas)] px-4 py-5 text-[var(--ink-primary)] sm:px-6 sm:py-8 lg:px-10">
+      {/* Top Studio Header */}
+      <header className="mx-auto flex w-full max-w-[1060px] items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#171513] text-sm font-bold tracking-tight text-white dark:bg-[#f5f3ee] dark:text-[#171513]">
             VL
           </span>
-          <div>
-            <div className="text-sm font-bold tracking-wide text-white">
-              VEOMA LABS
+          <div className="min-w-0">
+            <div className="truncate text-sm font-bold tracking-tight text-[var(--ink-primary)] sm:text-base">
+              Veoma Labs
             </div>
-            <div className="text-xs text-slate-400">
+            <div className="truncate text-xs text-[var(--ink-muted)]">
               3D Printing Operations & Financial ERP
             </div>
           </div>
         </div>
 
-        {/* Center Editorial Statement + Isometric Print-Bed Blueprint */}
-        <div className="relative z-10 my-auto space-y-8 py-8">
-          <div className="max-w-lg space-y-3">
-            <h1 className="text-3xl font-bold leading-tight tracking-tight text-white xl:text-4xl">
-              Precision control for additive manufacturing.
-            </h1>
-            <p className="text-sm leading-relaxed text-slate-300 xl:text-base">
-              Manage customer print orders, production costing, GST compliance,
-              inventory ledgers, and multi-workshop fleets from one workspace.
-            </p>
-          </div>
-
-          {/* Authored Vector Isometric Print-Bed Schematic */}
-          <div className="max-w-md rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <span className="font-mono text-[11px] tracking-wider text-slate-400 uppercase">
-                Studio Architecture
-              </span>
-              <span className="font-mono text-[11px] text-sky-400">
-                17 Modules Ready
-              </span>
-            </div>
-            <div className="mt-4 space-y-3.5">
-              {CAPABILITIES.map((cap) => {
-                const Icon = cap.icon;
-                return (
-                  <div key={cap.title} className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-sky-400">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-100">
-                        {cap.title}
-                      </div>
-                      <div className="text-xs leading-relaxed text-slate-400">
-                        {cap.desc}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Spec Strip */}
-        <div className="relative z-10 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-800 pt-5 text-xs text-slate-400">
-          <span>INR & GST Ready</span>
-          <span>•</span>
-          <span>Role-Based Access</span>
-          <span>•</span>
-          <span>Desktop & Mobile</span>
-        </div>
-      </aside>
-
-      {/* Mobile Compact Studio Top Bar (< 1024px) */}
-      <div className="flex items-center justify-between border-b border-slate-800 bg-[#0b1324] px-4 py-3.5 text-white lg:hidden">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#2563eb] text-xs font-bold text-white">
-            VL
-          </span>
-          <div className="min-w-0">
-            <div className="truncate text-sm font-bold tracking-tight">
-              VEOMA LABS
-            </div>
-            <div className="truncate text-[11px] text-slate-400">
-              3D Print Operations ERP
-            </div>
-          </div>
-        </div>
         <button
           type="button"
           onClick={toggleTheme}
           aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+          title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-primary)] hover:bg-[var(--surface-panel)] transition-colors"
         >
           {theme === "dark" ? (
             <Sun className="h-4 w-4" />
@@ -197,45 +95,159 @@ export default function LoginPage() {
             <Moon className="h-4 w-4" />
           )}
         </button>
-      </div>
+      </header>
 
-      {/* Right Sign-In Workspace */}
-      <main className="relative flex flex-1 flex-col justify-center px-4 py-7 sm:px-8 lg:col-span-7 lg:px-12 xl:col-span-6 xl:px-16">
-        {/* Desktop Theme Switcher */}
-        <div className="hidden lg:block lg:absolute lg:right-8 lg:top-8">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-            title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--ink-primary)] hover:bg-[var(--surface-hover)] transition-colors"
-          >
-            {theme === "dark" ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
-          </button>
-        </div>
+      {/* Main Framed Studio Composition */}
+      <main className="mx-auto my-6 w-full max-w-[1060px]">
+        <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-sm lg:grid lg:grid-cols-12">
+          {/* Left Obsidian Workshop Plate (Desktop 1024px+) */}
+          <section className="relative hidden flex-col justify-between overflow-hidden bg-[#171513] p-10 text-[#f5f3ee] lg:col-span-6 lg:flex xl:p-12">
+            {/* Subtle warm copper hairline grid */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-[0.08]"
+              style={{
+                backgroundImage:
+                  "linear-gradient(to right, #d6cfc2 1px, transparent 1px), linear-gradient(to bottom, #d6cfc2 1px, transparent 1px)",
+                backgroundSize: "36px 36px",
+              }}
+            />
 
-        <div className="mx-auto w-full max-w-[420px]">
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
-              Sign in to workspace
-            </h2>
-            <p className="mt-1.5 text-sm text-[var(--ink-muted)]">
-              Select your studio role and sign in to access operations.
-            </p>
-          </div>
+            <div className="relative z-10 space-y-3">
+              <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-white">
+                Build, cost, and invoice with precision.
+              </h1>
+              <p className="max-w-md text-sm leading-relaxed text-[#b8b0a4]">
+                Unified print-farm control for quotes, GST billing, spool
+                inventory, workshop expenses, and payroll.
+              </p>
+            </div>
 
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-xs sm:p-7">
+            {/* Authored Isometric Extruder & Build-Plate Schematic */}
+            <div className="relative z-10 my-6 rounded-xl border border-[#2c2722] bg-[#1f1c18]/90 p-5">
+              <svg
+                viewBox="0 0 360 190"
+                className="h-44 w-full"
+                aria-hidden="true"
+              >
+                {/* Build plate isometric diamond */}
+                <polygon
+                  points="180,172 320,126 180,82 40,126"
+                  fill="#25211c"
+                  stroke="#463f37"
+                  strokeWidth="1.5"
+                />
+                {/* Build plate grid lines */}
+                <line
+                  x1="110"
+                  y1="104"
+                  x2="250"
+                  y2="148"
+                  stroke="#363029"
+                  strokeWidth="1"
+                />
+                <line
+                  x1="250"
+                  y1="104"
+                  x2="110"
+                  y2="148"
+                  stroke="#363029"
+                  strokeWidth="1"
+                />
+
+                {/* Printed part layered stack */}
+                <polygon
+                  points="180,144 238,125 180,106 122,125"
+                  fill="#332c24"
+                  stroke="#d97706"
+                  strokeWidth="1.5"
+                />
+                <polygon
+                  points="180,132 238,113 180,94 122,113"
+                  fill="#3b3228"
+                  stroke="#f59e0b"
+                  strokeWidth="1.5"
+                />
+                <polygon
+                  points="180,120 238,101 180,82 122,101"
+                  fill="#44382c"
+                  stroke="#fbbf24"
+                  strokeWidth="1.5"
+                />
+
+                {/* Extruder carriage & nozzle */}
+                <line
+                  x1="70"
+                  y1="30"
+                  x2="290"
+                  y2="30"
+                  stroke="#574e44"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+                <rect
+                  x="162"
+                  y="16"
+                  width="36"
+                  height="30"
+                  rx="4"
+                  fill="#2b2621"
+                  stroke="#8a7f72"
+                  strokeWidth="1.5"
+                />
+                <polygon
+                  points="172,46 188,46 180,68"
+                  fill="#d97706"
+                  stroke="#fbbf24"
+                  strokeWidth="1.2"
+                />
+                {/* Extruded filament path */}
+                <line
+                  x1="180"
+                  y1="68"
+                  x2="180"
+                  y2="98"
+                  stroke="#f59e0b"
+                  strokeWidth="2"
+                  strokeDasharray="3 3"
+                />
+              </svg>
+            </div>
+
+            <div className="relative z-10 grid grid-cols-3 gap-3 border-t border-[#2c2722] pt-4 text-xs">
+              <div>
+                <div className="font-semibold text-[#fbbf24]">Materials</div>
+                <div className="mt-0.5 text-[#a1988b]">PLA · ABS · PETG · TPU</div>
+              </div>
+              <div>
+                <div className="font-semibold text-[#fbbf24]">Compliance</div>
+                <div className="mt-0.5 text-[#a1988b]">CGST · SGST · IGST</div>
+              </div>
+              <div>
+                <div className="font-semibold text-[#fbbf24]">Operations</div>
+                <div className="mt-0.5 text-[#a1988b]">Fleet · Spools · Staff</div>
+              </div>
+            </div>
+          </section>
+
+          {/* Right Sign-In Form */}
+          <section className="p-5 sm:p-8 lg:col-span-6 lg:p-10 xl:p-12">
+            <div className="mb-6">
+              <h2 className="text-xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-2xl">
+                Sign in to workspace
+              </h2>
+              <p className="mt-1 text-sm text-[var(--ink-muted)]">
+                Choose your role and enter your studio credentials.
+              </p>
+            </div>
+
             {/* Segmented Role Control */}
             <div className="mb-5">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold text-[var(--ink-secondary)]">
                   Workspace Role
                 </span>
-                <span className="text-xs text-[var(--ink-muted)]">
+                <span className="text-xs font-medium text-[var(--accent-text)]">
                   {ROLE_LABELS[selectedRole]}
                 </span>
               </div>
@@ -255,7 +267,7 @@ export default function LoginPage() {
                       onClick={() => setSelectedRole(item.role)}
                       className={`min-h-10 rounded-lg px-2 text-xs font-semibold transition-all ${
                         active
-                          ? "bg-[var(--surface-card)] text-[var(--accent)] shadow-xs border border-[var(--border-subtle)]"
+                          ? "border border-[var(--accent)]/35 bg-[var(--surface-card)] text-[var(--accent-text)] shadow-xs"
                           : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                       }`}
                     >
@@ -350,9 +362,15 @@ export default function LoginPage() {
                 Continue directly as {ROLE_LABELS[selectedRole]}
               </button>
             </div>
-          </div>
+          </section>
         </div>
       </main>
+
+      {/* Bottom Compact Footer */}
+      <footer className="mx-auto flex w-full max-w-[1060px] flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+        <span>Veoma Labs Operations Suite</span>
+        <span>PLA · ABS · PETG · TPU · GST Ready</span>
+      </footer>
     </div>
   );
 }
