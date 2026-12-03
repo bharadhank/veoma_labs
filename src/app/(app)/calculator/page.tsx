@@ -18,7 +18,7 @@ import {
 import { HorizontalBreakdown } from "@/components/charts";
 
 export default function CalculatorPage() {
-  const { state, saveEstimate } = useDemoStore();
+  const { state, saveEstimate, notify } = useDemoStore();
 
   const [selectedMaterial, setSelectedMaterial] = useState<MaterialType>("PLA");
   const profile =
@@ -378,7 +378,14 @@ export default function CalculatorPage() {
             <div className="mt-5 flex flex-col gap-2">
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  if (weightGrams <= 0 && printTimeHours <= 0) {
+                    notify(
+                      "Enter part weight or print hours before saving a quote",
+                      "info"
+                    );
+                    return;
+                  }
                   saveEstimate({
                     partName: partName.trim() || "Untitled Estimate",
                     materialType: selectedMaterial,
@@ -388,8 +395,8 @@ export default function CalculatorPage() {
                     totalProdCost,
                     unitSellingExGst,
                     finalPriceIncGst,
-                  })
-                }
+                  });
+                }}
                 className={`${BTN_SECONDARY} w-full`}
               >
                 <BookmarkPlus className="h-4 w-4" />

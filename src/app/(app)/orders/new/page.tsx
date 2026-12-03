@@ -56,9 +56,10 @@ function NewOrderForm() {
 
   const selectedCustomer = state.customers.find((c) => c.id === customerId);
   const autoSupplyType: GstSupplyType =
-    selectedCustomer?.stateCode === state.settings.stateCode
-      ? "INTRA_STATE"
-      : "INTER_STATE";
+    selectedCustomer?.stateCode &&
+    selectedCustomer.stateCode !== state.settings.stateCode
+      ? "INTER_STATE"
+      : "INTRA_STATE";
   const [gstSupplyType, setGstSupplyType] = useState<GstSupplyType>(autoSupplyType);
 
   const subtotal = roundMoney(

@@ -320,7 +320,7 @@ export default function DashboardPage() {
                         </Link>
                       </td>
                       <td className="py-3 text-[var(--ink-secondary)]">
-                        {customer?.companyName || customer?.name}
+                        {customer?.companyName || customer?.name || "Walk-in Customer"}
                       </td>
                       <td className="py-3">
                         <Badge variant={statusTone(order.status)}>
@@ -367,7 +367,7 @@ export default function DashboardPage() {
                     </Badge>
                   </div>
                   <div className="mt-1 truncate text-xs text-[var(--ink-secondary)]">
-                    {customer?.companyName || customer?.name}
+                    {customer?.companyName || customer?.name || "Walk-in Customer"}
                   </div>
                   <div className="mt-2 flex items-center justify-between text-xs tabular-nums">
                     <span className="font-semibold text-[var(--ink-primary)]">

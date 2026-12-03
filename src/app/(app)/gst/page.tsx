@@ -38,21 +38,65 @@ export default function GstPage() {
   );
   const netPayable = roundMoney(Math.max(0, totalOutputGst - inputCredit));
 
+  const handleExportCsv = () => {
+    const header = [
+      "Invoice Number",
+      "Order Date",
+      "Customer",
+      "GSTIN",
+      "Supply Type",
+      "Taxable Value",
+      "CGST",
+      "SGST",
+      "IGST",
+      "Total GST",
+      "Grand Total",
+    ];
+    const csvRows = rows.map(({ order, customer, totals }) => [
+      order.invoiceNumber,
+      order.orderDate,
+      customer?.companyName || customer?.name || "Walk-in Customer",
+      customer?.gstin || "B2C",
+      order.gstSupplyType,
+      totals.taxableAmount.toFixed(2),
+      totals.cgstAmount.toFixed(2),
+      totals.sgstAmount.toFixed(2),
+      totals.igstAmount.toFixed(2),
+      totals.taxTotal.toFixed(2),
+      totals.grandTotal.toFixed(2),
+    ]);
+    const csv = [header, ...csvRows]
+      .map((r) =>
+        r.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")
+      )
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `veoma-gstr-summary-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    notify("Downloaded GSTR summary CSV");
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="GST Management"
-        subtitle={`GSTIN ${state.settings.gstin} • Output tax liability vs Input Tax Credit (ITC)`}
+        subtitle={`${
+          state.settings.gstin
+            ? `GSTIN ${state.settings.gstin}`
+            : "Configure GSTIN in Settings"
+        } • Output tax liability vs Input Tax Credit (ITC)`}
         actions={
           <button
             type="button"
-            onClick={() =>
-              notify("GSTR-1 / GSTR-3B summary export queued (UI preview)", "info")
-            }
+            onClick={handleExportCsv}
             className={BTN_SECONDARY}
           >
             <Download className="h-4 w-4" />
-            <span>Export GSTR Summary</span>
+            <span>Export GSTR CSV</span>
           </button>
         }
       />

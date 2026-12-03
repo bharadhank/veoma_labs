@@ -147,10 +147,14 @@ export default function OrdersPage() {
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="font-medium text-[var(--ink-primary)]">
-                            {customer?.companyName || customer?.name}
+                            {customer?.companyName ||
+                              customer?.name ||
+                              "Walk-in Customer"}
                           </div>
                           <div className="text-xs text-[var(--ink-muted)]">
-                            {customer?.city}, {customer?.stateName}
+                            {customer
+                              ? `${customer.city}, ${customer.stateName}`
+                              : "Direct order"}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 tabular-nums text-[var(--ink-secondary)]">
@@ -225,7 +229,9 @@ export default function OrdersPage() {
                       </Badge>
                     </div>
                     <div className="mt-2.5 text-sm font-medium text-[var(--ink-primary)]">
-                      {customer?.companyName || customer?.name}
+                      {customer?.companyName ||
+                        customer?.name ||
+                        "Walk-in Customer"}
                     </div>
                     <div className="text-xs text-[var(--ink-muted)]">
                       {order.items.length} line item

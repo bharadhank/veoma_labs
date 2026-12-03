@@ -139,11 +139,15 @@ function EditOrderInner() {
                   onChange={(e) => setCustomerId(e.target.value)}
                   className={INPUT_CLS}
                 >
-                  {state.customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.companyName ? `${c.companyName} (${c.name})` : c.name}
-                    </option>
-                  ))}
+                  {state.customers.length === 0 ? (
+                    <option value="">Walk-in Customer</option>
+                  ) : (
+                    state.customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.companyName ? `${c.companyName} (${c.name})` : c.name}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
               <div>
@@ -153,11 +157,15 @@ function EditOrderInner() {
                   onChange={(e) => setWorkshopId(e.target.value)}
                   className={INPUT_CLS}
                 >
-                  {state.workshops.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.code} — {w.name}
-                    </option>
-                  ))}
+                  {state.workshops.length === 0 ? (
+                    <option value="">Unassigned</option>
+                  ) : (
+                    state.workshops.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.code} — {w.name}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
               <div>

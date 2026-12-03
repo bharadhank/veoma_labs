@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
-import { BusinessSettings } from "@/lib/demo-data";
+import { BusinessSettings, INITIAL_DEMO_STATE } from "@/lib/demo-data";
 import {
   BTN_PRIMARY,
   BTN_SECONDARY,
@@ -29,7 +29,10 @@ export default function SettingsPage() {
         actions={
           <button
             type="button"
-            onClick={resetDemoData}
+            onClick={() => {
+              resetDemoData();
+              setForm(INITIAL_DEMO_STATE.settings);
+            }}
             className={BTN_SECONDARY}
           >
             <RotateCcw className="h-4 w-4" />
