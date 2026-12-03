@@ -136,7 +136,7 @@ export default function EmployeesPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-xs text-[var(--ink-secondary)]">
-                      {ws?.name}
+                      {ws?.name ?? "Unassigned"}
                     </td>
                     <td className="px-4 py-3.5 text-right tabular-nums">
                       {formatInr(emp.monthlySalary)}
@@ -253,11 +253,15 @@ export default function EmployeesPage() {
                 onChange={(e) => setWorkshopId(e.target.value)}
                 className={INPUT_CLS}
               >
-                {state.workshops.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
+                {state.workshops.length === 0 ? (
+                  <option value="">Unassigned / Main Studio</option>
+                ) : (
+                  state.workshops.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
             <div>

@@ -32,7 +32,8 @@ const ORDER_STATUSES: OrderStatus[] = [
 function OrderDetailsInner() {
   const searchParams = useSearchParams();
   const orderId = searchParams.get("id") ?? "";
-  const { state, updateOrderStatus, recordOrderPayment } = useDemoStore();
+  const { state, updateOrder, updateOrderStatus, recordOrderPayment } =
+    useDemoStore();
   const [payOpen, setPayOpen] = useState(false);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [payAmount, setPayAmount] = useState("");
@@ -123,11 +124,18 @@ function OrderDetailsInner() {
             Customer & Workshop
           </div>
           <div className="mt-2 text-base font-semibold">
-            {customer?.companyName || customer?.name}
+            {customer?.companyName || customer?.name || "Walk-in Customer"}
           </div>
-          <div className="mt-1 text-xs text-[var(--ink-secondary)]">
-            {customer?.phone} • {customer?.email}
-          </div>
+          {customer ? (
+            <div className="mt-1 text-xs text-[var(--ink-secondary)]">
+              {customer.phone}
+              {customer.email ? ` • ${customer.email}` : ""}
+            </div>
+          ) : (
+            <div className="mt-1 text-xs text-[var(--ink-muted)]">
+              Direct / walk-in studio order
+            </div>
+          )}
           {customer?.gstin && (
             <div className="mt-1 text-xs font-mono text-[var(--ink-muted)]">
               GSTIN: {customer.gstin}
@@ -341,9 +349,45 @@ function OrderDetailsInner() {
         </section>
 
         <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5">
-          <div className="mb-3 flex items-center gap-2">
-            <ImagePlus className="h-4 w-4 text-[var(--accent-text)]" />
-            <h2 className="text-sm font-semibold">Part Reference Images</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ImagePlus className="h-4 w-4 text-[var(--accent-text)]" />
+              <h2 className="text-sm font-semibold">Part Reference Images</h2>
+            </div>
+            <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]">
+              <ImagePlus className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+              <span>Upload Photo</span>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  for (const file of files) {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === "string") {
+                        updateOrder(order.id, {
+                          attachments: [
+                            ...order.attachments,
+                            {
+                              id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                              fileName: file.name,
+                              previewUrl: reader.result as string,
+                              caption: "Part reference photo",
+                              uploadedAt: new Date().toISOString().slice(0, 10),
+                            },
+                          ],
+                        });
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                  }
+                  e.target.value = "";
+                }}
+              />
+            </label>
           </div>
           {order.attachments.length === 0 ? (
             <p className="text-xs text-[var(--ink-muted)]">
@@ -470,7 +514,7 @@ function OrderDetailsInner() {
                 Billed To
               </div>
               <div className="mt-1 font-medium">
-                {customer?.companyName || customer?.name}
+                {customer?.companyName || customer?.name || "Walk-in Customer"}
               </div>
               <div className="text-[var(--ink-muted)]">
                 {customer?.billingAddress}

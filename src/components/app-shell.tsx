@@ -35,6 +35,7 @@ import { useTheme } from "@/components/theme-provider";
 import { useDemoStore } from "@/components/demo-store";
 import { AppShellSkeleton } from "@/components/skeletons/primitives";
 import { ModuleSkeletonRouter } from "@/components/skeletons/page-skeletons";
+import { BTN_PRIMARY, EmptyState } from "@/components/ui";
 
 const ICON_MAP: Record<NavItem["icon"], React.ComponentType<{ className?: string }>> = {
   dashboard: LayoutDashboard,
@@ -109,6 +110,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       document.body.style.overflow = "";
     };
   }, [mobileDrawerOpen]);
+
+  const cleanPath = pathname.replace(/\/+$/, "") || "/";
+  const currentNav = NAV_ITEMS.find((item) =>
+    item.href === "/"
+      ? cleanPath === "/"
+      : cleanPath === item.href || cleanPath.startsWith(`${item.href}/`)
+  );
+  const hasRouteAccess =
+    !currentNav || hasPermission(state.activeRole, currentNav.module, "view");
 
   const isActive = (href: string) =>
     href === "/"
@@ -468,6 +478,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {previewSkeleton || isNavigating ? (
               <ModuleSkeletonRouter
                 pathname={previewSkeleton ? pathname : skeletonTargetPath}
+              />
+            ) : !hasRouteAccess ? (
+              <EmptyState
+                title={`Access restricted (${currentNav?.label ?? "Module"})`}
+                description={`This module is not available for the ${ROLE_LABELS[state.activeRole]} role. Switch to an authorized role or return to the Dashboard.`}
+                action={
+                  <Link href="/" className={BTN_PRIMARY}>
+                    Back to Dashboard
+                  </Link>
+                }
               />
             ) : (
               <div key={pathname} className="sk-fade-in">
