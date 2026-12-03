@@ -8,8 +8,7 @@ import {
   Boxes,
   Building2,
   Calculator,
-  ChevronLeft,
-  ChevronRight,
+  ChevronsUpDown,
   ClipboardList,
   Cpu,
   FileSpreadsheet,
@@ -18,6 +17,8 @@ import {
   LogOut,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   ReceiptIndianRupee,
   Settings,
@@ -118,19 +119,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.push("/login");
   };
 
-  const renderNavLinks = (compact: boolean) =>
+  const initials = state.activeUserName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "VL";
+
+  const renderNavLinks = (compact: boolean, mobile = false) =>
     NAV_GROUPS.map((group) => {
       const items = visibleItems.filter((item) => item.group === group);
       if (items.length === 0) return null;
 
       return (
-        <div key={group} className="mb-4">
+        <div key={group} className={mobile ? "mb-4" : "mb-3"}>
           {!compact && (
-            <div className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+            <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-muted)]">
               {group}
             </div>
           )}
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             {items.map((item) => {
               const Icon = ICON_MAP[item.icon];
               const active = isActive(item.href);
@@ -143,14 +151,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setMobileDrawerOpen(false);
                   }}
                   title={compact ? item.label : undefined}
-                  className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  className={`group flex items-center gap-2.5 rounded-lg border transition-colors ${
+                    mobile
+                      ? "min-h-11 px-3 text-sm"
+                      : compact
+                        ? "h-10 justify-center px-2"
+                        : "h-9 px-2.5 text-[13px]"
+                  } ${
                     active
-                      ? "bg-[var(--accent)] text-[var(--accent-ink)] shadow-xs"
-                      : "text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]"
-                  } ${compact ? "justify-center px-2" : ""}`}
+                      ? "border-[var(--accent)]/25 bg-[var(--accent-soft)] font-semibold text-[var(--accent)]"
+                      : "border-transparent font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-panel)] hover:text-[var(--ink-primary)]"
+                  }`}
                 >
-                  <Icon className="h-5 w-5 shrink-0" />
-                  {!compact && <span className="truncate">{item.label}</span>}
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active
+                        ? "text-[var(--accent)]"
+                        : "text-[var(--ink-muted)] group-hover:text-[var(--ink-primary)]"
+                    }`}
+                  />
+                  {!compact && <span className="truncate flex-1">{item.label}</span>}
+                  {!compact && active && (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]"
+                    />
+                  )}
                 </Link>
               );
             })}
@@ -171,27 +197,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen w-full bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
       {/* Desktop Collapsible Sidebar (1024px+) */}
       <aside
-        className={`hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen lg:shrink-0 border-r border-[var(--border-subtle)] bg-[var(--surface-panel)] transition-[width] duration-200 ${
-          sidebarCollapsed ? "lg:w-[76px]" : "lg:w-64"
+        className={`hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen lg:shrink-0 border-r border-[var(--border-subtle)] bg-[var(--surface-card)] transition-[width] duration-200 ${
+          sidebarCollapsed ? "lg:w-[68px]" : "lg:w-[244px]"
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-[var(--border-subtle)] px-3.5">
+        <div className="flex h-16 items-center justify-between border-b border-[var(--border-subtle)] px-3">
           <Link
             href="/"
             className={`flex items-center gap-2.5 overflow-hidden ${
               sidebarCollapsed ? "justify-center w-full" : ""
             }`}
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-sm font-bold text-white">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold tracking-tight text-white dark:bg-slate-100 dark:text-slate-900">
               VL
             </span>
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <div className="truncate text-sm font-bold tracking-tight text-[var(--ink-primary)]">
-                  VEOMA LABS
+                <div className="truncate text-[13px] font-bold tracking-tight text-[var(--ink-primary)]">
+                  Veoma Labs
                 </div>
                 <div className="truncate text-[11px] text-[var(--ink-muted)]">
-                  3D Print Operations ERP
+                  Operations ERP
                 </div>
               </div>
             )}
@@ -201,38 +227,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setSidebarCollapsed(true)}
               aria-label="Collapse sidebar"
-              className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]"
+              title="Collapse sidebar"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--surface-panel)] hover:text-[var(--ink-primary)]"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <PanelLeftClose className="h-4 w-4" />
             </button>
           )}
         </div>
 
         {sidebarCollapsed && (
-          <div className="flex justify-center border-b border-[var(--border-subtle)] py-2">
+          <div className="flex justify-center border-b border-[var(--border-subtle)] py-1.5">
             <button
               type="button"
               onClick={() => setSidebarCollapsed(false)}
               aria-label="Expand sidebar"
-              className="flex h-9 w-9 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]"
+              title="Expand sidebar"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--surface-panel)] hover:text-[var(--ink-primary)]"
             >
-              <ChevronRight className="h-4 w-4" />
+              <PanelLeftOpen className="h-4 w-4" />
             </button>
           </div>
         )}
 
         <nav
           aria-label="Main navigation"
-          className="flex-1 overflow-y-auto px-2.5 py-4"
+          className="sidebar-scroll flex-1 overflow-y-auto px-2.5 py-3"
         >
-          {renderNavLinks(sidebarCollapsed)}
+          {renderNavLinks(sidebarCollapsed, false)}
         </nav>
 
-        <div className="border-t border-[var(--border-subtle)] p-3">
+        <div className="border-t border-[var(--border-subtle)] p-2.5">
           {!sidebarCollapsed ? (
-            <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent)]">
+                  {initials}
+                </span>
+                <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-semibold text-[var(--ink-primary)]">
                     {state.activeUserName}
                   </div>
@@ -243,35 +274,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  title="Go to Login screen"
-                  aria-label="Go to Login screen"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                  title="Sign out / Login screen"
+                  aria-label="Sign out / Login screen"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
               </div>
-              <select
-                aria-label="Preview RBAC Role"
-                value={state.activeRole}
-                onChange={(e) => setActiveRole(e.target.value as UserRole)}
-                className="min-h-8 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 text-[11px] font-medium text-[var(--ink-secondary)]"
-              >
-                {ALL_ROLES.map((role) => (
-                  <option key={role} value={role}>
-                    Role: {ROLE_LABELS[role]}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  aria-label="Preview RBAC Role"
+                  value={state.activeRole}
+                  onChange={(e) => setActiveRole(e.target.value as UserRole)}
+                  className="h-8 w-full appearance-none rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-panel)] pl-2.5 pr-7 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none"
+                >
+                  {ALL_ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      Role: {ROLE_LABELS[role]}
+                    </option>
+                  ))}
+                </select>
+                <ChevronsUpDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]" />
+              </div>
             </div>
           ) : (
             <button
               type="button"
               onClick={handleLogout}
-              title="Go to Login screen"
-              aria-label="Go to Login screen"
-              className="flex h-11 w-full items-center justify-center rounded-lg text-[var(--ink-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+              title="Sign out / Login screen"
+              aria-label="Sign out / Login screen"
+              className="flex h-10 w-full items-center justify-center rounded-lg text-[var(--ink-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
             >
-              <LogOut className="h-5 w-5" />
+              <LogOut className="h-4 w-4" />
             </button>
           )}
         </div>
@@ -289,16 +323,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
             onClick={() => setMobileDrawerOpen(false)}
           />
-          <aside className="fixed inset-y-0 left-0 flex w-[85vw] max-w-[300px] flex-col border-r border-[var(--border-subtle)] bg-[var(--surface-panel)] shadow-2xl">
+          <aside className="fixed inset-y-0 left-0 flex w-[85vw] max-w-[300px] flex-col border-r border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-2xl">
             <div className="flex h-16 items-center justify-between border-b border-[var(--border-subtle)] px-4">
               <Link href="/" className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent)] text-sm font-bold text-white">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white dark:bg-slate-100 dark:text-slate-900">
                   VL
                 </span>
                 <div>
-                  <div className="text-sm font-bold tracking-tight">VEOMA LABS</div>
+                  <div className="text-sm font-bold tracking-tight">Veoma Labs</div>
                   <div className="text-[11px] text-[var(--ink-muted)]">
-                    3D Print Operations
+                    Operations ERP
                   </div>
                 </div>
               </Link>
@@ -306,20 +340,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setMobileDrawerOpen(false)}
                 aria-label="Close navigation menu"
-                className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-[var(--ink-secondary)] hover:bg-[var(--surface-panel)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <nav className="flex-1 overflow-y-auto px-3 py-4">
-              {renderNavLinks(false)}
+            <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-3.5">
+              {renderNavLinks(false, true)}
             </nav>
 
             <div className="border-t border-[var(--border-subtle)] p-3">
-              <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-2.5 px-1">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent)]">
+                    {initials}
+                  </span>
+                  <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold">
                       {state.activeUserName}
                     </div>
@@ -330,24 +367,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+                    className="flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-[var(--danger)] hover:bg-[var(--danger-soft)]"
                   >
                     <LogOut className="h-4 w-4" />
                     <span>Login</span>
                   </button>
                 </div>
-                <select
-                  aria-label="Preview RBAC Role"
-                  value={state.activeRole}
-                  onChange={(e) => setActiveRole(e.target.value as UserRole)}
-                  className="min-h-10 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 text-xs font-medium text-[var(--ink-secondary)]"
-                >
-                  {ALL_ROLES.map((role) => (
-                    <option key={role} value={role}>
-                      Preview Role: {ROLE_LABELS[role]}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    aria-label="Preview RBAC Role"
+                    value={state.activeRole}
+                    onChange={(e) => setActiveRole(e.target.value as UserRole)}
+                    className="min-h-10 w-full appearance-none rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-panel)] pl-3 pr-8 text-xs font-medium text-[var(--ink-secondary)]"
+                  >
+                    {ALL_ROLES.map((role) => (
+                      <option key={role} value={role}>
+                        Role: {ROLE_LABELS[role]}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
+                </div>
               </div>
             </div>
           </aside>
