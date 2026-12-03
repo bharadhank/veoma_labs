@@ -58,7 +58,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const persistRoleAndEnter = (targetEmail?: string) => {
+  const persistRoleAndEnter = async (targetEmail?: string) => {
     const cleanEmail = targetEmail?.trim() || "";
     const displayName =
       (cleanEmail
@@ -95,10 +95,13 @@ export default function LoginPage() {
     } catch {
       // Ignore storage errors
     }
-    void saveWorkspaceDoc("auditLogs", loginAudit.id, {
-      ...loginAudit,
-      _sortMs: Date.now(),
-    });
+    await Promise.race([
+      saveWorkspaceDoc("auditLogs", loginAudit.id, {
+        ...loginAudit,
+        _sortMs: Date.now(),
+      }),
+      new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+    ]);
     router.push("/");
   };
 
@@ -110,7 +113,7 @@ export default function LoginPage() {
       return;
     }
     setError(null);
-    persistRoleAndEnter(cleanEmail);
+    void persistRoleAndEnter(cleanEmail);
   };
 
   return (
@@ -363,7 +366,7 @@ export default function LoginPage() {
               <div className="mt-4 border-t border-[var(--border-subtle)] pt-4">
                 <button
                   type="button"
-                  onClick={() => persistRoleAndEnter()}
+                  onClick={() => void persistRoleAndEnter()}
                   className="min-h-11 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-panel)] px-4 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] sm:text-sm"
                 >
                   Continue directly as {ROLE_LABELS[selectedRole]}

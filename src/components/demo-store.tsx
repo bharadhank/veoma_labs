@@ -74,11 +74,25 @@ interface DemoStoreContextValue {
   saveCalculatorDraft: (draft: CalculatorDraft) => void;
   saveNewOrderDraft: (draft: NewOrderDraft | null) => void;
   addCustomer: (customer: Omit<Customer, "id" | "code">) => Customer;
+  updateCustomer: (
+    customerId: string,
+    patch: Partial<Omit<Customer, "id" | "code">>
+  ) => void;
   addExpense: (expense: Omit<DailyExpense, "id" | "expenseNumber">) => void;
   addWorkshop: (workshop: Omit<Workshop, "id">) => void;
+  updateWorkshop: (workshopId: string, patch: Partial<Omit<Workshop, "id">>) => void;
   addPrinter: (printer: Omit<Printer, "id">) => void;
+  updatePrinter: (printerId: string, patch: Partial<Omit<Printer, "id">>) => void;
   addEmployee: (employee: Omit<Employee, "id" | "employeeCode">) => void;
+  updateEmployee: (
+    employeeId: string,
+    patch: Partial<Omit<Employee, "id" | "employeeCode">>
+  ) => void;
   addInventoryItem: (item: Omit<InventoryItem, "id">) => void;
+  updateInventoryItem: (
+    itemId: string,
+    patch: Partial<Omit<InventoryItem, "id">>
+  ) => void;
   adjustInventoryStock: (itemId: string, delta: number, reason: string) => void;
   updatePrinterStatus: (printerId: string, status: PrinterStatus) => void;
   toggleSalaryPaid: (employeeId: string) => void;
@@ -106,6 +120,10 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   const migratedLocalRef = useRef(false);
   const calcTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const orderDraftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingCalcDraftRef = useRef<CalculatorDraft | null>(null);
+  const pendingOrderDraftRef = useRef<{ value: NewOrderDraft | null } | null>(null);
+  const lastCalcEditMsRef = useRef(0);
+  const lastOrderDraftEditMsRef = useRef(0);
 
   useEffect(() => {
     stateRef.current = state;
@@ -206,13 +224,20 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       },
       onMetaUpdate: (patch, fromCache) => {
         if (isClearingRef.current) return;
+        const now = Date.now();
+        const ignoreCalc =
+          pendingCalcDraftRef.current !== null ||
+          now - lastCalcEditMsRef.current < 2500;
+        const ignoreOrderDraft =
+          pendingOrderDraftRef.current !== null ||
+          now - lastOrderDraftEditMsRef.current < 2500;
         setState((prev) => ({
           ...prev,
           ...(patch.settings ? { settings: patch.settings } : {}),
-          ...(patch.calculatorDraft
+          ...(patch.calculatorDraft && !ignoreCalc
             ? { calculatorDraft: patch.calculatorDraft }
             : {}),
-          ...(patch.newOrderDraft !== undefined
+          ...(patch.newOrderDraft !== undefined && !ignoreOrderDraft
             ? { newOrderDraft: patch.newOrderDraft }
             : {}),
         }));
@@ -253,14 +278,47 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       },
     });
 
+    const flushPendingDrafts = () => {
+      if (calcTimerRef.current) {
+        clearTimeout(calcTimerRef.current);
+        calcTimerRef.current = null;
+      }
+      if (pendingCalcDraftRef.current) {
+        const draftToSave = pendingCalcDraftRef.current;
+        pendingCalcDraftRef.current = null;
+        void saveWorkspaceDoc("meta", "calculatorDraft", {
+          data: draftToSave,
+          _updatedMs: Date.now(),
+        });
+      }
+      if (orderDraftTimerRef.current) {
+        clearTimeout(orderDraftTimerRef.current);
+        orderDraftTimerRef.current = null;
+      }
+      if (pendingOrderDraftRef.current) {
+        const draftToSave = pendingOrderDraftRef.current.value;
+        pendingOrderDraftRef.current = null;
+        void (draftToSave
+          ? saveWorkspaceDoc("meta", "newOrderDraft", {
+              data: draftToSave,
+              _updatedMs: Date.now(),
+            })
+          : deleteWorkspaceDoc("meta", "newOrderDraft"));
+      }
+    };
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("pagehide", flushPendingDrafts);
+    }
+
     return () => {
+      flushPendingDrafts();
       unsubscribe();
       if (typeof window !== "undefined") {
         window.removeEventListener("online", handleOnline);
         window.removeEventListener("offline", handleOffline);
+        window.removeEventListener("pagehide", flushPendingDrafts);
       }
-      if (calcTimerRef.current) clearTimeout(calcTimerRef.current);
-      if (orderDraftTimerRef.current) clearTimeout(orderDraftTimerRef.current);
     };
   }, [persistWrite]);
 
@@ -467,40 +525,52 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
 
   const saveCalculatorDraft = useCallback(
     (draft: CalculatorDraft) => {
+      lastCalcEditMsRef.current = Date.now();
+      pendingCalcDraftRef.current = draft;
       setState((prev) => ({
         ...prev,
         calculatorDraft: draft,
       }));
       if (calcTimerRef.current) clearTimeout(calcTimerRef.current);
       calcTimerRef.current = setTimeout(() => {
+        calcTimerRef.current = null;
+        const toSave = pendingCalcDraftRef.current ?? draft;
+        pendingCalcDraftRef.current = null;
         persistWrite(() =>
           saveWorkspaceDoc("meta", "calculatorDraft", {
-            data: draft,
+            data: toSave,
             _updatedMs: Date.now(),
           })
         );
-      }, 350);
+      }, 300);
     },
     [persistWrite]
   );
 
   const saveNewOrderDraft = useCallback(
     (draft: NewOrderDraft | null) => {
+      lastOrderDraftEditMsRef.current = Date.now();
+      pendingOrderDraftRef.current = { value: draft };
       setState((prev) => ({
         ...prev,
         newOrderDraft: draft,
       }));
       if (orderDraftTimerRef.current) clearTimeout(orderDraftTimerRef.current);
       orderDraftTimerRef.current = setTimeout(() => {
+        orderDraftTimerRef.current = null;
+        const toSave = pendingOrderDraftRef.current
+          ? pendingOrderDraftRef.current.value
+          : draft;
+        pendingOrderDraftRef.current = null;
         persistWrite(() =>
-          draft
+          toSave
             ? saveWorkspaceDoc("meta", "newOrderDraft", {
-                data: draft,
+                data: toSave,
                 _updatedMs: Date.now(),
               })
             : deleteWorkspaceDoc("meta", "newOrderDraft")
         );
-      }, 350);
+      }, 300);
     },
     [persistWrite]
   );
@@ -533,6 +603,33 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     });
     notify(`Customer ${newCust.name} added`);
     return newCust;
+  };
+
+  const updateCustomer = (
+    customerId: string,
+    patch: Partial<Omit<Customer, "id" | "code">>
+  ) => {
+    const target = stateRef.current.customers.find((c) => c.id === customerId);
+    if (!target) return;
+    const updated: Customer = { ...target, ...patch };
+    const aud = appendAudit({
+      action: "UPDATE",
+      entityType: "Customer",
+      entityId: target.code,
+      summary: `Updated customer ${updated.name}`,
+    });
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      customers: prev.customers.map((c) => (c.id === customerId ? updated : c)),
+      auditLogs: [aud, ...prev.auditLogs],
+    }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("customers", customerId, { ...updated });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
+    notify(`Customer ${updated.name} updated`);
   };
 
   const addExpense = (input: Omit<DailyExpense, "id" | "expenseNumber">) => {
@@ -591,6 +688,33 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     notify(`Workshop ${input.name} added`);
   };
 
+  const updateWorkshop = (
+    workshopId: string,
+    patch: Partial<Omit<Workshop, "id">>
+  ) => {
+    const target = stateRef.current.workshops.find((w) => w.id === workshopId);
+    if (!target) return;
+    const updated: Workshop = { ...target, ...patch };
+    const aud = appendAudit({
+      action: "UPDATE",
+      entityType: "Workshop",
+      entityId: updated.code,
+      summary: `Updated workshop ${updated.name}`,
+    });
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      workshops: prev.workshops.map((w) => (w.id === workshopId ? updated : w)),
+      auditLogs: [aud, ...prev.auditLogs],
+    }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("workshops", workshopId, { ...updated });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
+    notify(`Workshop ${updated.name} updated`);
+  };
+
   const addPrinter = (input: Omit<Printer, "id">) => {
     const newPrinter: Printer = { ...input, id: uid("prt") };
     const aud = appendAudit({
@@ -614,6 +738,33 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       return r1;
     });
     notify(`Printer ${input.name} added`);
+  };
+
+  const updatePrinter = (
+    printerId: string,
+    patch: Partial<Omit<Printer, "id">>
+  ) => {
+    const target = stateRef.current.printers.find((p) => p.id === printerId);
+    if (!target) return;
+    const updated: Printer = { ...target, ...patch };
+    const aud = appendAudit({
+      action: "UPDATE",
+      entityType: "Printer",
+      entityId: updated.code,
+      summary: `Updated printer ${updated.name}`,
+    });
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      printers: prev.printers.map((p) => (p.id === printerId ? updated : p)),
+      auditLogs: [aud, ...prev.auditLogs],
+    }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("printers", printerId, { ...updated });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
+    notify(`Printer ${updated.name} updated`);
   };
 
   const updatePrinterStatus = (printerId: string, status: PrinterStatus) => {
@@ -660,6 +811,35 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     notify(`Employee ${input.name} added`);
   };
 
+  const updateEmployee = (
+    employeeId: string,
+    patch: Partial<Omit<Employee, "id" | "employeeCode">>
+  ) => {
+    const target = stateRef.current.employees.find((e) => e.id === employeeId);
+    if (!target) return;
+    const updated: Employee = { ...target, ...patch };
+    const aud = appendAudit({
+      action: "UPDATE",
+      entityType: "Employee",
+      entityId: target.employeeCode,
+      summary: `Updated payroll / profile for ${updated.name}`,
+    });
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      employees: prev.employees.map((e) =>
+        e.id === employeeId ? updated : e
+      ),
+      auditLogs: [aud, ...prev.auditLogs],
+    }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("employees", employeeId, { ...updated });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
+    notify(`Employee ${updated.name} updated`);
+  };
+
   const toggleSalaryPaid = (employeeId: string) => {
     const target = stateRef.current.employees.find((e) => e.id === employeeId);
     if (!target) return;
@@ -702,6 +882,33 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       return r1;
     });
     notify(`Inventory item ${input.sku} added`);
+  };
+
+  const updateInventoryItem = (
+    itemId: string,
+    patch: Partial<Omit<InventoryItem, "id">>
+  ) => {
+    const target = stateRef.current.inventory.find((i) => i.id === itemId);
+    if (!target) return;
+    const updated: InventoryItem = { ...target, ...patch };
+    const aud = appendAudit({
+      action: "UPDATE",
+      entityType: "InventoryItem",
+      entityId: updated.sku,
+      summary: `Updated SKU ${updated.sku} details`,
+    });
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      inventory: prev.inventory.map((i) => (i.id === itemId ? updated : i)),
+      auditLogs: [aud, ...prev.auditLogs],
+    }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("inventory", itemId, { ...updated });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
+    notify(`Inventory item ${updated.sku} updated`);
   };
 
   const adjustInventoryStock = (
@@ -829,11 +1036,16 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         saveCalculatorDraft,
         saveNewOrderDraft,
         addCustomer,
+        updateCustomer,
         addExpense,
         addWorkshop,
+        updateWorkshop,
         addPrinter,
+        updatePrinter,
         addEmployee,
+        updateEmployee,
         addInventoryItem,
+        updateInventoryItem,
         adjustInventoryStock,
         updatePrinterStatus,
         toggleSalaryPaid,
