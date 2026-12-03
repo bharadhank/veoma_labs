@@ -69,7 +69,7 @@ export default function LoginPage() {
       {/* Top Studio Header */}
       <header className="mx-auto flex w-full max-w-[1060px] items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#171513] text-sm font-bold tracking-tight text-white dark:bg-[#f5f3ee] dark:text-[#171513]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0f1715] text-sm font-bold tracking-tight text-white dark:bg-[#ecfdf5] dark:text-[#064e3b]">
             VL
           </span>
           <div className="min-w-0">
@@ -100,15 +100,15 @@ export default function LoginPage() {
       {/* Main Framed Studio Composition */}
       <main className="mx-auto my-6 w-full max-w-[1060px]">
         <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-sm lg:grid lg:grid-cols-12">
-          {/* Left Obsidian Workshop Plate (Desktop 1024px+) */}
-          <section className="relative hidden flex-col justify-between overflow-hidden bg-[#171513] p-10 text-[#f5f3ee] lg:col-span-6 lg:flex xl:p-12">
-            {/* Subtle warm copper hairline grid */}
+          {/* Left Forest-Slate Workshop Plate (Desktop 1024px+) */}
+          <section className="relative hidden flex-col justify-between overflow-hidden bg-[#0e1715] p-10 text-[#f3f7f5] lg:col-span-6 lg:flex xl:p-12">
+            {/* Subtle sage-slate hairline grid */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 opacity-[0.08]"
               style={{
                 backgroundImage:
-                  "linear-gradient(to right, #d6cfc2 1px, transparent 1px), linear-gradient(to bottom, #d6cfc2 1px, transparent 1px)",
+                  "linear-gradient(to right, #94a8a1 1px, transparent 1px), linear-gradient(to bottom, #94a8a1 1px, transparent 1px)",
                 backgroundSize: "36px 36px",
               }}
             />
@@ -117,14 +117,14 @@ export default function LoginPage() {
               <h1 className="text-3xl font-bold leading-[1.15] tracking-tight text-white">
                 Build, cost, and invoice with precision.
               </h1>
-              <p className="max-w-md text-sm leading-relaxed text-[#b8b0a4]">
+              <p className="max-w-md text-sm leading-relaxed text-[#a8bab4]">
                 Unified print-farm control for quotes, GST billing, spool
                 inventory, workshop expenses, and payroll.
               </p>
             </div>
 
             {/* Authored Isometric Extruder & Build-Plate Schematic */}
-            <div className="relative z-10 my-6 rounded-xl border border-[#2c2722] bg-[#1f1c18]/90 p-5">
+            <div className="relative z-10 my-6 rounded-xl border border-[#1f302b] bg-[#14211e]/90 p-5">
               <svg
                 viewBox="0 0 360 190"
                 className="h-44 w-full"
@@ -133,8 +133,8 @@ export default function LoginPage() {
                 {/* Build plate isometric diamond */}
                 <polygon
                   points="180,172 320,126 180,82 40,126"
-                  fill="#25211c"
-                  stroke="#463f37"
+                  fill="#172622"
+                  stroke="#2f4740"
                   strokeWidth="1.5"
                 />
                 {/* Build plate grid lines */}
@@ -143,7 +143,7 @@ export default function LoginPage() {
                   y1="104"
                   x2="250"
                   y2="148"
-                  stroke="#363029"
+                  stroke="#243832"
                   strokeWidth="1"
                 />
                 <line
@@ -151,27 +151,27 @@ export default function LoginPage() {
                   y1="104"
                   x2="110"
                   y2="148"
-                  stroke="#363029"
+                  stroke="#243832"
                   strokeWidth="1"
                 />
 
                 {/* Printed part layered stack */}
                 <polygon
                   points="180,144 238,125 180,106 122,125"
-                  fill="#332c24"
-                  stroke="#d97706"
+                  fill="#162c25"
+                  stroke="#059669"
                   strokeWidth="1.5"
                 />
                 <polygon
                   points="180,132 238,113 180,94 122,113"
-                  fill="#3b3228"
-                  stroke="#f59e0b"
+                  fill="#19352c"
+                  stroke="#10b981"
                   strokeWidth="1.5"
                 />
                 <polygon
                   points="180,120 238,101 180,82 122,101"
-                  fill="#44382c"
-                  stroke="#fbbf24"
+                  fill="#1d3f34"
+                  stroke="#34d399"
                   strokeWidth="1.5"
                 />
 
@@ -181,7 +181,7 @@ export default function LoginPage() {
                   y1="30"
                   x2="290"
                   y2="30"
-                  stroke="#574e44"
+                  stroke="#3b524b"
                   strokeWidth="3"
                   strokeLinecap="round"
                 />
@@ -191,14 +191,14 @@ export default function LoginPage() {
                   width="36"
                   height="30"
                   rx="4"
-                  fill="#2b2621"
-                  stroke="#8a7f72"
+                  fill="#182622"
+                  stroke="#6f877f"
                   strokeWidth="1.5"
                 />
                 <polygon
                   points="172,46 188,46 180,68"
-                  fill="#d97706"
-                  stroke="#fbbf24"
+                  fill="#059669"
+                  stroke="#34d399"
                   strokeWidth="1.2"
                 />
                 {/* Extruded filament path */}
@@ -207,25 +207,25 @@ export default function LoginPage() {
                   y1="68"
                   x2="180"
                   y2="98"
-                  stroke="#f59e0b"
+                  stroke="#10b981"
                   strokeWidth="2"
                   strokeDasharray="3 3"
                 />
               </svg>
             </div>
 
-            <div className="relative z-10 grid grid-cols-3 gap-3 border-t border-[#2c2722] pt-4 text-xs">
+            <div className="relative z-10 grid grid-cols-3 gap-3 border-t border-[#1f302b] pt-4 text-xs">
               <div>
-                <div className="font-semibold text-[#fbbf24]">Materials</div>
-                <div className="mt-0.5 text-[#a1988b]">PLA · ABS · PETG · TPU</div>
+                <div className="font-semibold text-[#34d399]">Materials</div>
+                <div className="mt-0.5 text-[#93a8a1]">PLA · ABS · PETG · TPU</div>
               </div>
               <div>
-                <div className="font-semibold text-[#fbbf24]">Compliance</div>
-                <div className="mt-0.5 text-[#a1988b]">CGST · SGST · IGST</div>
+                <div className="font-semibold text-[#34d399]">Compliance</div>
+                <div className="mt-0.5 text-[#93a8a1]">CGST · SGST · IGST</div>
               </div>
               <div>
-                <div className="font-semibold text-[#fbbf24]">Operations</div>
-                <div className="mt-0.5 text-[#a1988b]">Fleet · Spools · Staff</div>
+                <div className="font-semibold text-[#34d399]">Operations</div>
+                <div className="mt-0.5 text-[#93a8a1]">Fleet · Spools · Staff</div>
               </div>
             </div>
           </section>

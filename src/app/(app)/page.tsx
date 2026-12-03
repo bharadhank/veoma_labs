@@ -75,10 +75,10 @@ export default function DashboardPage() {
   }
   const colorPalette: Record<string, string> = {
     PLA: "bg-[var(--accent)]",
-    PETG: "bg-[var(--success)]",
+    PETG: "bg-teal-600",
     ABS: "bg-[var(--warning)]",
-    TPU: "bg-stone-500",
-    RESIN: "bg-amber-700",
+    TPU: "bg-slate-500",
+    RESIN: "bg-emerald-800",
   };
   const materialBreakdown = Array.from(materialTotals.entries())
     .sort((a, b) => b[1] - a[1])
