@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Plus, Save, Trash2 } from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
-import { MaterialType, OrderItem } from "@/lib/demo-data";
+import { MaterialType, Order, OrderItem } from "@/lib/demo-data";
 import { calculateGstSplit, formatInr, GstSupplyType, roundMoney } from "@/lib/finance";
 import {
   BTN_PRIMARY,
@@ -21,25 +21,17 @@ const MATERIALS: MaterialType[] = ["PLA", "ABS", "PETG", "TPU", "RESIN", "NYLON"
 function EditOrderInner() {
   const searchParams = useSearchParams();
   const orderId = searchParams.get("id") ?? "";
-  const router = useRouter();
-  const { state, updateOrder } = useDemoStore();
+  const { state, hydrated } = useDemoStore();
 
   const existing = state.orders.find((o) => o.id === orderId);
 
-  const [customerId, setCustomerId] = useState(existing?.customerId ?? "");
-  const [workshopId, setWorkshopId] = useState(existing?.workshopId ?? "");
-  const [dueDate, setDueDate] = useState(existing?.dueDate ?? "");
-  const [gstSupplyType, setGstSupplyType] = useState<GstSupplyType>(
-    existing?.gstSupplyType ?? "INTRA_STATE"
-  );
-  const [discountAmount, setDiscountAmount] = useState(
-    existing?.discountAmount ?? 0
-  );
-  const [shippingCharge, setShippingCharge] = useState(
-    existing?.shippingCharge ?? 0
-  );
-  const [notes, setNotes] = useState(existing?.notes ?? "");
-  const [items, setItems] = useState<OrderItem[]>(existing?.items ?? []);
+  if (!hydrated && !existing) {
+    return (
+      <div className="py-10 text-center text-sm text-[var(--ink-muted)]">
+        Loading saved order details...
+      </div>
+    );
+  }
 
   if (!existing) {
     return (
@@ -54,6 +46,28 @@ function EditOrderInner() {
       />
     );
   }
+
+  return <EditOrderForm key={existing.id} existing={existing} />;
+}
+
+function EditOrderForm({ existing }: { existing: Order }) {
+  const router = useRouter();
+  const { state, updateOrder } = useDemoStore();
+
+  const [customerId, setCustomerId] = useState(existing.customerId);
+  const [workshopId, setWorkshopId] = useState(existing.workshopId);
+  const [dueDate, setDueDate] = useState(existing.dueDate);
+  const [gstSupplyType, setGstSupplyType] = useState<GstSupplyType>(
+    existing.gstSupplyType
+  );
+  const [discountAmount, setDiscountAmount] = useState(
+    existing.discountAmount
+  );
+  const [shippingCharge, setShippingCharge] = useState(
+    existing.shippingCharge
+  );
+  const [notes, setNotes] = useState(existing.notes ?? "");
+  const [items, setItems] = useState<OrderItem[]>(existing.items);
 
   const subtotal = roundMoney(
     items.reduce((acc, item) => acc + item.quantity * item.unitPrice, 0)

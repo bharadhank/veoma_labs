@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { ArrowRight, BookmarkPlus } from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
-import { MaterialType } from "@/lib/demo-data";
+import { CalculatorDraft, MaterialType } from "@/lib/demo-data";
 import { formatInr, roundMoney } from "@/lib/finance";
 import {
   Badge,
@@ -18,43 +18,44 @@ import {
 import { HorizontalBreakdown } from "@/components/charts";
 
 export default function CalculatorPage() {
-  const { state, saveEstimate, notify } = useDemoStore();
+  const { state, saveEstimate, saveCalculatorDraft, notify } = useDemoStore();
+  const draft = state.calculatorDraft;
 
-  const [selectedMaterial, setSelectedMaterial] = useState<MaterialType>("PLA");
-  const profile =
-    state.materials.find((m) => m.materialType === selectedMaterial) ??
-    state.materials[0];
+  const {
+    selectedMaterial,
+    partName,
+    quantity,
+    weightGrams,
+    printTimeHours,
+    costPerKg,
+    wastagePct,
+    powerWatts,
+    electricityRate,
+    machineRatePerHr,
+    laborHours,
+    laborRatePerHr,
+    packagingPerOrder,
+    marginPct,
+    gstRate,
+  } = draft;
 
-  const [partName, setPartName] = useState("");
-  const [quantity, setQuantity] = useState(1);
-  const [weightGrams, setWeightGrams] = useState(0);
-  const [printTimeHours, setPrintTimeHours] = useState(0);
-  const [costPerKg, setCostPerKg] = useState(profile.costPerKg);
-  const [wastagePct, setWastagePct] = useState(profile.defaultWastagePct);
-  const [powerWatts, setPowerWatts] = useState(profile.avgPowerWatts);
-  const [electricityRate, setElectricityRate] = useState(
-    state.settings.defaultElectricityRate
-  );
-  const [machineRatePerHr, setMachineRatePerHr] = useState(
-    profile.machineRatePerHour
-  );
-  const [laborHours, setLaborHours] = useState(0);
-  const [laborRatePerHr, setLaborRatePerHr] = useState(
-    state.settings.defaultLaborRatePerHr
-  );
-  const [packagingPerOrder, setPackagingPerOrder] = useState(0);
-  const [marginPct, setMarginPct] = useState(profile.defaultMarginPct);
-  const [gstRate, setGstRate] = useState(state.settings.defaultGstRate);
+  const updateDraft = (patch: Partial<CalculatorDraft>) => {
+    saveCalculatorDraft({ ...draft, ...patch });
+  };
 
   const selectPreset = (mat: MaterialType) => {
-    setSelectedMaterial(mat);
     const p = state.materials.find((m) => m.materialType === mat);
     if (p) {
-      setCostPerKg(p.costPerKg);
-      setWastagePct(p.defaultWastagePct);
-      setPowerWatts(p.avgPowerWatts);
-      setMachineRatePerHr(p.machineRatePerHour);
-      setMarginPct(p.defaultMarginPct);
+      updateDraft({
+        selectedMaterial: mat,
+        costPerKg: p.costPerKg,
+        wastagePct: p.defaultWastagePct,
+        powerWatts: p.avgPowerWatts,
+        machineRatePerHr: p.machineRatePerHour,
+        marginPct: p.defaultMarginPct,
+      });
+    } else {
+      updateDraft({ selectedMaterial: mat });
     }
   };
 
@@ -138,7 +139,7 @@ export default function CalculatorPage() {
                   id="calc-part"
                   type="text"
                   value={partName}
-                  onChange={(e) => setPartName(e.target.value)}
+                  onChange={(e) => updateDraft({ partName: e.target.value })}
                   className={INPUT_CLS}
                 />
               </div>
@@ -152,7 +153,9 @@ export default function CalculatorPage() {
                   min={1}
                   value={quantity}
                   onChange={(e) =>
-                    setQuantity(Math.max(1, Number(e.target.value) || 1))
+                    updateDraft({
+                      quantity: Math.max(1, Number(e.target.value) || 1),
+                    })
                   }
                   className={INPUT_CLS}
                 />
@@ -167,7 +170,9 @@ export default function CalculatorPage() {
                   min={0}
                   step="0.1"
                   value={weightGrams}
-                  onChange={(e) => setWeightGrams(Number(e.target.value) || 0)}
+                  onChange={(e) =>
+                    updateDraft({ weightGrams: Number(e.target.value) || 0 })
+                  }
                   className={INPUT_CLS}
                 />
               </div>
@@ -182,7 +187,7 @@ export default function CalculatorPage() {
                   step="0.1"
                   value={printTimeHours}
                   onChange={(e) =>
-                    setPrintTimeHours(Number(e.target.value) || 0)
+                    updateDraft({ printTimeHours: Number(e.target.value) || 0 })
                   }
                   className={INPUT_CLS}
                 />
@@ -201,7 +206,9 @@ export default function CalculatorPage() {
                   type="number"
                   min={0}
                   value={costPerKg}
-                  onChange={(e) => setCostPerKg(Number(e.target.value) || 0)}
+                  onChange={(e) =>
+                    updateDraft({ costPerKg: Number(e.target.value) || 0 })
+                  }
                   className={INPUT_CLS}
                 />
               </div>
@@ -212,7 +219,9 @@ export default function CalculatorPage() {
                   min={0}
                   step="0.5"
                   value={wastagePct}
-                  onChange={(e) => setWastagePct(Number(e.target.value) || 0)}
+                  onChange={(e) =>
+                    updateDraft({ wastagePct: Number(e.target.value) || 0 })
+                  }
                   className={INPUT_CLS}
                 />
               </div>
@@ -222,7 +231,9 @@ export default function CalculatorPage() {
                   type="number"
                   min={0}
                   value={powerWatts}
-                  onChange={(e) => setPowerWatts(Number(e.target.value) || 0)}
+                  onChange={(e) =>
+                    updateDraft({ powerWatts: Number(e.target.value) || 0 })
+                  }
                   className={INPUT_CLS}
                 />
               </div>
@@ -234,7 +245,7 @@ export default function CalculatorPage() {
                   step="0.1"
                   value={electricityRate}
                   onChange={(e) =>
-                    setElectricityRate(Number(e.target.value) || 0)
+                    updateDraft({ electricityRate: Number(e.target.value) || 0 })
                   }
                   className={INPUT_CLS}
                 />
@@ -246,7 +257,9 @@ export default function CalculatorPage() {
                   min={0}
                   value={machineRatePerHr}
                   onChange={(e) =>
-                    setMachineRatePerHr(Number(e.target.value) || 0)
+                    updateDraft({
+                      machineRatePerHr: Number(e.target.value) || 0,
+                    })
                   }
                   className={INPUT_CLS}
                 />
@@ -258,7 +271,9 @@ export default function CalculatorPage() {
                   min={0}
                   step="0.1"
                   value={laborHours}
-                  onChange={(e) => setLaborHours(Number(e.target.value) || 0)}
+                  onChange={(e) =>
+                    updateDraft({ laborHours: Number(e.target.value) || 0 })
+                  }
                   className={INPUT_CLS}
                 />
               </div>
@@ -269,7 +284,7 @@ export default function CalculatorPage() {
                   min={0}
                   value={laborRatePerHr}
                   onChange={(e) =>
-                    setLaborRatePerHr(Number(e.target.value) || 0)
+                    updateDraft({ laborRatePerHr: Number(e.target.value) || 0 })
                   }
                   className={INPUT_CLS}
                 />
@@ -281,7 +296,9 @@ export default function CalculatorPage() {
                   min={0}
                   value={packagingPerOrder}
                   onChange={(e) =>
-                    setPackagingPerOrder(Number(e.target.value) || 0)
+                    updateDraft({
+                      packagingPerOrder: Number(e.target.value) || 0,
+                    })
                   }
                   className={INPUT_CLS}
                 />
@@ -292,7 +309,9 @@ export default function CalculatorPage() {
                   type="number"
                   min={0}
                   value={marginPct}
-                  onChange={(e) => setMarginPct(Number(e.target.value) || 0)}
+                  onChange={(e) =>
+                    updateDraft({ marginPct: Number(e.target.value) || 0 })
+                  }
                   className={INPUT_CLS}
                 />
               </div>
@@ -302,7 +321,9 @@ export default function CalculatorPage() {
                   type="number"
                   min={0}
                   value={gstRate}
-                  onChange={(e) => setGstRate(Number(e.target.value) || 0)}
+                  onChange={(e) =>
+                    updateDraft({ gstRate: Number(e.target.value) || 0 })
+                  }
                   className={INPUT_CLS}
                 />
               </div>

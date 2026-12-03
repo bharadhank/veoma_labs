@@ -5,6 +5,7 @@ import { Camera, Plus } from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
 import { ExpenseCategory, PaymentMethod } from "@/lib/demo-data";
 import { formatInr, roundMoney } from "@/lib/finance";
+import { readAndCompressImage } from "@/lib/image-utils";
 import {
   Badge,
   BTN_PRIMARY,
@@ -55,14 +56,15 @@ export default function ExpensesPage() {
       .reduce((acc, e) => acc + e.gstAmount, 0)
   );
 
-  const handleReceipt = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleReceipt = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") setReceiptPreviewUrl(reader.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await readAndCompressImage(file);
+      setReceiptPreviewUrl(compressed);
+    } catch {
+      // Ignore unreadable image files
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {

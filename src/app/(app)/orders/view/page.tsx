@@ -7,6 +7,7 @@ import { ArrowLeft, CreditCard, FileText, ImagePlus, Pencil } from "lucide-react
 import { useDemoStore } from "@/components/demo-store";
 import { computeOrderTotals, OrderStatus, PaymentMethod } from "@/lib/demo-data";
 import { formatInr } from "@/lib/finance";
+import { readAndCompressImage } from "@/lib/image-utils";
 import {
   Badge,
   BTN_PRIMARY,
@@ -32,8 +33,14 @@ const ORDER_STATUSES: OrderStatus[] = [
 function OrderDetailsInner() {
   const searchParams = useSearchParams();
   const orderId = searchParams.get("id") ?? "";
-  const { state, updateOrder, updateOrderStatus, recordOrderPayment } =
-    useDemoStore();
+  const {
+    state,
+    hydrated,
+    updateOrder,
+    updateOrderStatus,
+    recordOrderPayment,
+    notify,
+  } = useDemoStore();
   const [payOpen, setPayOpen] = useState(false);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [payAmount, setPayAmount] = useState("");
@@ -42,6 +49,13 @@ function OrderDetailsInner() {
   const [payNotes, setPayNotes] = useState("");
 
   const order = state.orders.find((o) => o.id === orderId);
+  if (!hydrated && !order) {
+    return (
+      <div className="py-10 text-center text-sm text-[var(--ink-muted)]">
+        Loading saved order details...
+      </div>
+    );
+  }
   if (!order) {
     return (
       <EmptyState
@@ -362,29 +376,26 @@ function OrderDetailsInner() {
                 accept="image/*"
                 multiple
                 className="sr-only"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const files = Array.from(e.target.files ?? []);
-                  for (const file of files) {
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      if (typeof reader.result === "string") {
-                        updateOrder(order.id, {
-                          attachments: [
-                            ...order.attachments,
-                            {
-                              id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-                              fileName: file.name,
-                              previewUrl: reader.result as string,
-                              caption: "Part reference photo",
-                              uploadedAt: new Date().toISOString().slice(0, 10),
-                            },
-                          ],
-                        });
-                      }
-                    };
-                    reader.readAsDataURL(file);
-                  }
                   e.target.value = "";
+                  if (files.length === 0) return;
+                  const nextAttachments = [...order.attachments];
+                  for (const file of files) {
+                    try {
+                      const previewUrl = await readAndCompressImage(file);
+                      nextAttachments.push({
+                        id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                        fileName: file.name,
+                        previewUrl,
+                        caption: "Part reference photo",
+                        uploadedAt: new Date().toISOString().slice(0, 10),
+                      });
+                    } catch {
+                      notify(`Could not process ${file.name}`, "info");
+                    }
+                  }
+                  updateOrder(order.id, { attachments: nextAttachments });
                 }}
               />
             </label>

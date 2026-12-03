@@ -1,12 +1,13 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Camera, Plus, Trash2 } from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
 import { MaterialType, OrderAttachment, OrderItem } from "@/lib/demo-data";
 import { calculateGstSplit, formatInr, GstSupplyType, roundMoney } from "@/lib/finance";
+import { readAndCompressImage } from "@/lib/image-utils";
 import {
   BTN_PRIMARY,
   BTN_SECONDARY,
@@ -20,8 +21,10 @@ const MATERIALS: MaterialType[] = ["PLA", "ABS", "PETG", "TPU", "RESIN", "NYLON"
 function NewOrderForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { state, addOrder } = useDemoStore();
+  const { state, hydrated, addOrder, saveNewOrderDraft, notify } =
+    useDemoStore();
 
+  const hasCalcParams = searchParams.has("part") || searchParams.has("mat");
   const initialName = searchParams.get("part") || "";
   const initialMat = (searchParams.get("mat") as MaterialType) || "PLA";
   const initialQty = Number(searchParams.get("qty") || "1") || 1;
@@ -30,29 +33,45 @@ function NewOrderForm() {
   const initialPrice = Number(searchParams.get("price") || "0") || 0;
   const initialCost = Number(searchParams.get("cost") || "0") || 0;
 
-  const [customerId, setCustomerId] = useState(state.customers[0]?.id ?? "");
-  const [workshopId, setWorkshopId] = useState(state.workshops[0]?.id ?? "");
-  const [dueDate, setDueDate] = useState(new Date().toISOString().slice(0, 10));
-  const [discountAmount, setDiscountAmount] = useState(0);
-  const [shippingCharge, setShippingCharge] = useState(0);
-  const [advancePaid, setAdvancePaid] = useState(0);
-  const [notes, setNotes] = useState("");
-  const [attachments, setAttachments] = useState<OrderAttachment[]>([]);
+  const savedDraft = !hasCalcParams ? state.newOrderDraft : null;
 
-  const [items, setItems] = useState<OrderItem[]>([
-    {
-      id: "draft-1",
-      itemName: initialName,
-      materialType: MATERIALS.includes(initialMat) ? initialMat : "PLA",
-      color: "",
-      quantity: initialQty,
-      weightGrams: initialWeight,
-      printHours: initialHours,
-      unitPrice: initialPrice,
-      unitProdCost: initialCost,
-      gstRate: state.settings.defaultGstRate,
-    },
-  ]);
+  const [customerId, setCustomerId] = useState(
+    savedDraft?.customerId ?? state.customers[0]?.id ?? ""
+  );
+  const [workshopId, setWorkshopId] = useState(
+    savedDraft?.workshopId ?? state.workshops[0]?.id ?? ""
+  );
+  const [dueDate, setDueDate] = useState(
+    savedDraft?.dueDate ?? new Date().toISOString().slice(0, 10)
+  );
+  const [discountAmount, setDiscountAmount] = useState(
+    savedDraft?.discountAmount ?? 0
+  );
+  const [shippingCharge, setShippingCharge] = useState(
+    savedDraft?.shippingCharge ?? 0
+  );
+  const [advancePaid, setAdvancePaid] = useState(savedDraft?.advancePaid ?? 0);
+  const [notes, setNotes] = useState(savedDraft?.notes ?? "");
+  const [attachments, setAttachments] = useState<OrderAttachment[]>(
+    savedDraft?.attachments ?? []
+  );
+
+  const [items, setItems] = useState<OrderItem[]>(
+    savedDraft?.items ?? [
+      {
+        id: "draft-1",
+        itemName: initialName,
+        materialType: MATERIALS.includes(initialMat) ? initialMat : "PLA",
+        color: "",
+        quantity: initialQty,
+        weightGrams: initialWeight,
+        printHours: initialHours,
+        unitPrice: initialPrice,
+        unitProdCost: initialCost,
+        gstRate: state.settings.defaultGstRate,
+      },
+    ]
+  );
 
   const selectedCustomer = state.customers.find((c) => c.id === customerId);
   const autoSupplyType: GstSupplyType =
@@ -60,7 +79,91 @@ function NewOrderForm() {
     selectedCustomer.stateCode !== state.settings.stateCode
       ? "INTER_STATE"
       : "INTRA_STATE";
-  const [gstSupplyType, setGstSupplyType] = useState<GstSupplyType>(autoSupplyType);
+  const [gstSupplyType, setGstSupplyType] = useState<GstSupplyType>(
+    savedDraft?.gstSupplyType ?? autoSupplyType
+  );
+  const [restoredCloudDraft, setRestoredCloudDraft] = useState(false);
+
+  // Restore draft if cloud hydration finishes after mount
+  useEffect(() => {
+    if (!hydrated || restoredCloudDraft) return;
+    setRestoredCloudDraft(true);
+    if (!hasCalcParams && state.newOrderDraft) {
+      const d = state.newOrderDraft;
+      setCustomerId(d.customerId || state.customers[0]?.id || "");
+      setWorkshopId(d.workshopId || state.workshops[0]?.id || "");
+      setDueDate(d.dueDate || new Date().toISOString().slice(0, 10));
+      setGstSupplyType(d.gstSupplyType || "INTRA_STATE");
+      setDiscountAmount(d.discountAmount || 0);
+      setShippingCharge(d.shippingCharge || 0);
+      setAdvancePaid(d.advancePaid || 0);
+      setNotes(d.notes || "");
+      setAttachments(d.attachments || []);
+      if (d.items && d.items.length > 0) setItems(d.items);
+    } else {
+      if (!customerId && state.customers[0]?.id) {
+        setCustomerId(state.customers[0].id);
+      }
+      if (!workshopId && state.workshops[0]?.id) {
+        setWorkshopId(state.workshops[0].id);
+      }
+    }
+  }, [
+    hydrated,
+    restoredCloudDraft,
+    hasCalcParams,
+    state.newOrderDraft,
+    state.customers,
+    state.workshops,
+    customerId,
+    workshopId,
+  ]);
+
+  // Persist draft edits automatically so partial orders stay saved
+  useEffect(() => {
+    if (!hydrated || !restoredCloudDraft) return;
+    const hasContent =
+      notes.trim() !== "" ||
+      discountAmount > 0 ||
+      shippingCharge > 0 ||
+      advancePaid > 0 ||
+      attachments.length > 0 ||
+      items.length > 1 ||
+      items.some(
+        (i) =>
+          i.itemName.trim() !== "" ||
+          i.weightGrams > 0 ||
+          i.printHours > 0 ||
+          i.unitPrice > 0
+      );
+    if (!hasContent) return;
+    saveNewOrderDraft({
+      customerId,
+      workshopId,
+      dueDate,
+      gstSupplyType,
+      discountAmount,
+      shippingCharge,
+      advancePaid,
+      notes,
+      items,
+      attachments,
+    });
+  }, [
+    hydrated,
+    restoredCloudDraft,
+    customerId,
+    workshopId,
+    dueDate,
+    gstSupplyType,
+    discountAmount,
+    shippingCharge,
+    advancePaid,
+    notes,
+    items,
+    attachments,
+    saveNewOrderDraft,
+  ]);
 
   const subtotal = roundMoney(
     items.reduce((acc, item) => acc + item.quantity * item.unitPrice, 0)
@@ -97,27 +200,28 @@ function NewOrderForm() {
     setItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
-    for (const file of files) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") {
-          setAttachments((prev) => [
-            ...prev,
-            {
-              id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-              fileName: file.name,
-              previewUrl: reader.result as string,
-              caption: "Reference upload",
-              uploadedAt: new Date().toISOString().slice(0, 10),
-            },
-          ]);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
     e.target.value = "";
+    if (files.length === 0) return;
+    const added: OrderAttachment[] = [];
+    for (const file of files) {
+      try {
+        const previewUrl = await readAndCompressImage(file);
+        added.push({
+          id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          fileName: file.name,
+          previewUrl,
+          caption: "Reference upload",
+          uploadedAt: new Date().toISOString().slice(0, 10),
+        });
+      } catch {
+        notify(`Could not process ${file.name}`, "info");
+      }
+    }
+    if (added.length > 0) {
+      setAttachments((prev) => [...prev, ...added]);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {

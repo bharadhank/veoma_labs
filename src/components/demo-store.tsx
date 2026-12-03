@@ -1,9 +1,18 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { CheckCircle2, Info, X } from "lucide-react";
 import {
+  AuditEntry,
   BusinessSettings,
+  CalculatorDraft,
   CostEstimateRecord,
   Customer,
   DailyExpense,
@@ -12,6 +21,7 @@ import {
   Employee,
   INITIAL_DEMO_STATE,
   InventoryItem,
+  NewOrderDraft,
   Order,
   OrderPayment,
   OrderStatus,
@@ -20,9 +30,24 @@ import {
   Workshop,
 } from "@/lib/demo-data";
 import { UserRole } from "@/lib/rbac";
+import {
+  clearCloudWorkspace,
+  deleteWorkspaceDoc,
+  hasAnyWorkspaceData,
+  pushStateToCloud,
+  saveWorkspaceDoc,
+  subscribeToCloudWorkspace,
+} from "@/lib/firestore-store";
 
-const STORAGE_KEY = "veoma-labs-ui-v2";
+export const STORAGE_KEY = "veoma-labs-ui-v2";
 const LEGACY_STORAGE_KEY = "veoma-labs-ui-demo-v1";
+
+export type SyncStatus =
+  | "connecting"
+  | "synced"
+  | "saving"
+  | "offline"
+  | "error";
 
 interface ToastMessage {
   id: string;
@@ -33,13 +58,21 @@ interface ToastMessage {
 interface DemoStoreContextValue {
   state: DemoState;
   hydrated: boolean;
+  syncStatus: SyncStatus;
   notify: (text: string, tone?: "success" | "info") => void;
-  setActiveRole: (role: UserRole, userName?: string) => void;
+  setActiveRole: (role: UserRole, userName?: string, email?: string) => void;
   addOrder: (order: Omit<Order, "id" | "orderNumber" | "invoiceNumber">) => Order;
-  updateOrder: (orderId: string, patch: Partial<Omit<Order, "id" | "orderNumber" | "invoiceNumber">>) => void;
+  updateOrder: (
+    orderId: string,
+    patch: Partial<Omit<Order, "id" | "orderNumber" | "invoiceNumber">>
+  ) => void;
   updateOrderStatus: (orderId: string, status: OrderStatus) => void;
   recordOrderPayment: (orderId: string, payment: Omit<OrderPayment, "id">) => void;
-  saveEstimate: (est: Omit<CostEstimateRecord, "id" | "estimateNumber" | "createdAt">) => void;
+  saveEstimate: (
+    est: Omit<CostEstimateRecord, "id" | "estimateNumber" | "createdAt">
+  ) => void;
+  saveCalculatorDraft: (draft: CalculatorDraft) => void;
+  saveNewOrderDraft: (draft: NewOrderDraft | null) => void;
   addCustomer: (customer: Omit<Customer, "id" | "code">) => Customer;
   addExpense: (expense: Omit<DailyExpense, "id" | "expenseNumber">) => void;
   addWorkshop: (workshop: Omit<Workshop, "id">) => void;
@@ -57,129 +90,319 @@ interface DemoStoreContextValue {
 
 const DemoStoreContext = createContext<DemoStoreContextValue | null>(null);
 
+function uid(prefix: string) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
 export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<DemoState>(INITIAL_DEMO_STATE);
   const [hydrated, setHydrated] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("connecting");
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  const stateRef = useRef<DemoState>(INITIAL_DEMO_STATE);
+  const pendingWritesRef = useRef(0);
+  const isClearingRef = useRef(false);
+  const migratedLocalRef = useRef(false);
+  const calcTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const orderDraftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  const notify = useCallback(
+    (text: string, tone: "success" | "info" = "success") => {
+      const id = uid("toast");
+      setToasts((prev) => [...prev, { id, text, tone }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 3400);
+    },
+    []
+  );
+
+  const persistWrite = useCallback(
+    (op: () => Promise<{ ok: boolean; error?: string }>) => {
+      pendingWritesRef.current += 1;
+      setSyncStatus("saving");
+      void op().then((res) => {
+        pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
+        const online = typeof navigator === "undefined" || navigator.onLine;
+        if (!res.ok) {
+          setSyncStatus(online ? "error" : "offline");
+          notify(
+            online
+              ? `Cloud sync error (${res.error ?? "retry needed"}) — kept locally`
+              : "Offline — saved locally and queued for sync",
+            "info"
+          );
+        } else if (pendingWritesRef.current === 0) {
+          setSyncStatus(online ? "synced" : "offline");
+        }
+      });
+    },
+    [notify]
+  );
+
+  // Step 1: Hydrate local cache immediately & attach real-time Cloud Firestore sync
+  useEffect(() => {
+    let localInitial: DemoState = INITIAL_DEMO_STATE;
     try {
       localStorage.removeItem(LEGACY_STORAGE_KEY);
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as DemoState;
-        if (parsed && parsed.orders && parsed.settings) {
-          setState({
+        const parsed = JSON.parse(raw) as Partial<DemoState>;
+        if (parsed && typeof parsed === "object") {
+          localInitial = {
             ...INITIAL_DEMO_STATE,
             ...parsed,
-            savedEstimates:
-              parsed.savedEstimates ?? INITIAL_DEMO_STATE.savedEstimates,
-          });
+            settings: {
+              ...INITIAL_DEMO_STATE.settings,
+              ...(parsed.settings ?? {}),
+            },
+            calculatorDraft: {
+              ...INITIAL_DEMO_STATE.calculatorDraft,
+              ...(parsed.calculatorDraft ?? {}),
+            },
+            newOrderDraft: parsed.newOrderDraft ?? null,
+            savedEstimates: parsed.savedEstimates ?? [],
+          };
+          stateRef.current = localInitial;
+          setState(localInitial);
         }
       }
     } catch {
-      // Fall back to clean empty state
+      // Fall back cleanly to empty initial state
     } finally {
       setHydrated(true);
     }
-  }, []);
 
+    const handleOnline = () => {
+      setSyncStatus((prev) => (prev === "offline" ? "synced" : prev));
+    };
+    const handleOffline = () => {
+      setSyncStatus("offline");
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("online", handleOnline);
+      window.addEventListener("offline", handleOffline);
+    }
+
+    const unsubscribe = subscribeToCloudWorkspace({
+      onCollectionUpdate: (patch, fromCache) => {
+        if (isClearingRef.current) return;
+        setState((prev) => ({
+          ...prev,
+          ...patch,
+        }));
+        if (pendingWritesRef.current === 0) {
+          setSyncStatus(
+            fromCache && typeof navigator !== "undefined" && !navigator.onLine
+              ? "offline"
+              : "synced"
+          );
+        }
+      },
+      onMetaUpdate: (patch, fromCache) => {
+        if (isClearingRef.current) return;
+        setState((prev) => ({
+          ...prev,
+          ...(patch.settings ? { settings: patch.settings } : {}),
+          ...(patch.calculatorDraft
+            ? { calculatorDraft: patch.calculatorDraft }
+            : {}),
+          ...(patch.newOrderDraft !== undefined
+            ? { newOrderDraft: patch.newOrderDraft }
+            : {}),
+        }));
+        if (pendingWritesRef.current === 0) {
+          setSyncStatus(
+            fromCache && typeof navigator !== "undefined" && !navigator.onLine
+              ? "offline"
+              : "synced"
+          );
+        }
+      },
+      onInitialReady: (cloudHasDocs) => {
+        if (
+          !cloudHasDocs &&
+          !migratedLocalRef.current &&
+          !isClearingRef.current &&
+          hasAnyWorkspaceData(localInitial)
+        ) {
+          migratedLocalRef.current = true;
+          persistWrite(async () => {
+            await pushStateToCloud(localInitial);
+            return { ok: true };
+          });
+        } else if (pendingWritesRef.current === 0) {
+          setSyncStatus(
+            typeof navigator !== "undefined" && !navigator.onLine
+              ? "offline"
+              : "synced"
+          );
+        }
+      },
+      onError: () => {
+        setSyncStatus(
+          typeof navigator !== "undefined" && !navigator.onLine
+            ? "offline"
+            : "error"
+        );
+      },
+    });
+
+    return () => {
+      unsubscribe();
+      if (typeof window !== "undefined") {
+        window.removeEventListener("online", handleOnline);
+        window.removeEventListener("offline", handleOffline);
+      }
+      if (calcTimerRef.current) clearTimeout(calcTimerRef.current);
+      if (orderDraftTimerRef.current) clearTimeout(orderDraftTimerRef.current);
+    };
+  }, [persistWrite]);
+
+  // Step 2: Mirror workspace state into localStorage cache
   useEffect(() => {
     if (!hydrated) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage quota errors if images overflow localStorage; Cloud Firestore still persists them
     }
   }, [state, hydrated]);
-
-  const notify = (text: string, tone: "success" | "info" = "success") => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev, { id, text, tone }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3400);
-  };
 
   const nowStamp = () =>
     new Date().toISOString().replace("T", " ").slice(0, 19);
 
-  const setActiveRole = (role: UserRole, userName?: string) => {
+  const appendAudit = (
+    entry: Omit<AuditEntry, "id" | "timestamp" | "actorName" | "actorRole">,
+    overrideRole?: UserRole,
+    overrideName?: string
+  ): AuditEntry => ({
+    ...entry,
+    id: uid("aud"),
+    timestamp: nowStamp(),
+    actorName: overrideName ?? stateRef.current.activeUserName,
+    actorRole: overrideRole ?? stateRef.current.activeRole,
+  });
+
+  const setActiveRole = (role: UserRole, userName?: string, email?: string) => {
+    const resolvedName = userName ?? stateRef.current.activeUserName;
+    const aud = appendAudit(
+      {
+        action: "LOGIN",
+        entityType: "Session",
+        entityId: role,
+        summary: `Active role switched to ${role}`,
+      },
+      role,
+      resolvedName
+    );
     setState((prev) => ({
       ...prev,
       activeRole: role,
-      activeUserName: userName ?? prev.activeUserName,
-      auditLogs: [
-        {
-          id: `aud-${Date.now()}`,
-          timestamp: nowStamp(),
-          actorName: userName ?? prev.activeUserName,
-          actorRole: role,
-          action: "LOGIN",
-          entityType: "Session",
-          entityId: role,
-          summary: `Switched UI preview role to ${role}`,
-        },
-        ...prev.auditLogs,
-      ],
+      activeUserName: resolvedName,
+      activeEmail: email ?? prev.activeEmail,
+      auditLogs: [aud, ...prev.auditLogs],
     }));
+    persistWrite(() =>
+      saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: Date.now() })
+    );
   };
 
   const addOrder = (
     input: Omit<Order, "id" | "orderNumber" | "invoiceNumber">
   ): Order => {
-    const seq = String(state.orders.length + 1).padStart(4, "0");
+    const current = stateRef.current;
+    const seq = String(current.orders.length + 1).padStart(4, "0");
     const newOrder: Order = {
       ...input,
-      id: `ord-${Date.now()}`,
+      id: uid("ord"),
       orderNumber: `VL-${new Date().getFullYear()}-${seq}`,
-      invoiceNumber: `INV-${state.settings.invoicePrefix}-${seq}`,
+      invoiceNumber: `INV-${current.settings.invoicePrefix || "VL"}-${seq}`,
     };
+    const aud = appendAudit({
+      action: "CREATE",
+      entityType: "Order",
+      entityId: newOrder.orderNumber,
+      summary: `Created order ${newOrder.orderNumber} (${newOrder.items.length} line items)`,
+    });
+    const ts = Date.now();
     setState((prev) => ({
       ...prev,
       orders: [newOrder, ...prev.orders],
-      auditLogs: [
-        {
-          id: `aud-${Date.now()}`,
-          timestamp: nowStamp(),
-          actorName: prev.activeUserName,
-          actorRole: prev.activeRole,
-          action: "CREATE",
-          entityType: "Order",
-          entityId: newOrder.orderNumber,
-          summary: `Created order ${newOrder.orderNumber} (${newOrder.items.length} line items)`,
-        },
-        ...prev.auditLogs,
-      ],
+      newOrderDraft: null,
+      auditLogs: [aud, ...prev.auditLogs],
     }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("orders", newOrder.id, {
+        ...newOrder,
+        _sortMs: ts,
+      });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      await deleteWorkspaceDoc("meta", "newOrderDraft");
+      return r1;
+    });
     notify(`Order ${newOrder.orderNumber} created`);
     return newOrder;
   };
 
+  const updateOrder = (
+    orderId: string,
+    patch: Partial<Omit<Order, "id" | "orderNumber" | "invoiceNumber">>
+  ) => {
+    const target = stateRef.current.orders.find((o) => o.id === orderId);
+    if (!target) return;
+    const updatedOrder: Order = { ...target, ...patch };
+    const aud = appendAudit({
+      action: "UPDATE",
+      entityType: "Order",
+      entityId: target.orderNumber,
+      summary: `Updated line items / details on ${target.orderNumber}`,
+    });
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((o) => (o.id === orderId ? updatedOrder : o)),
+      auditLogs: [aud, ...prev.auditLogs],
+    }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("orders", orderId, {
+        ...updatedOrder,
+      });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
+    notify("Order updated");
+  };
+
   const updateOrderStatus = (orderId: string, status: OrderStatus) => {
-    setState((prev) => {
-      const target = prev.orders.find((o) => o.id === orderId);
-      return {
-        ...prev,
-        orders: prev.orders.map((o) => (o.id === orderId ? { ...o, status } : o)),
-        auditLogs: target
-          ? [
-              {
-                id: `aud-${Date.now()}`,
-                timestamp: nowStamp(),
-                actorName: prev.activeUserName,
-                actorRole: prev.activeRole,
-                action: "STATUS_CHANGE",
-                entityType: "Order",
-                entityId: target.orderNumber,
-                summary: `Changed ${target.orderNumber} status from ${target.status} to ${status}`,
-                beforeData: { status: target.status },
-                afterData: { status },
-              },
-              ...prev.auditLogs,
-            ]
-          : prev.auditLogs,
-      };
+    const target = stateRef.current.orders.find((o) => o.id === orderId);
+    if (!target) return;
+    const updatedOrder: Order = { ...target, status };
+    const aud = appendAudit({
+      action: "STATUS_CHANGE",
+      entityType: "Order",
+      entityId: target.orderNumber,
+      summary: `Changed ${target.orderNumber} status from ${target.status} to ${status}`,
+      beforeData: { status: target.status },
+      afterData: { status },
+    });
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((o) => (o.id === orderId ? updatedOrder : o)),
+      auditLogs: [aud, ...prev.auditLogs],
+    }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("orders", orderId, {
+        ...updatedOrder,
+      });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
     });
     notify(`Order status updated to ${status.replaceAll("_", " ")}`);
   };
@@ -188,101 +411,297 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     orderId: string,
     payment: Omit<OrderPayment, "id">
   ) => {
-    setState((prev) => {
-      const target = prev.orders.find((o) => o.id === orderId);
-      return {
-        ...prev,
-        orders: prev.orders.map((o) =>
-          o.id === orderId
-            ? {
-                ...o,
-                payments: [
-                  ...o.payments,
-                  { ...payment, id: `pay-${Date.now()}` },
-                ],
-              }
-            : o
-        ),
-        auditLogs: target
-          ? [
-              {
-                id: `aud-${Date.now()}`,
-                timestamp: nowStamp(),
-                actorName: prev.activeUserName,
-                actorRole: prev.activeRole,
-                action: "CREATE",
-                entityType: "OrderPayment",
-                entityId: target.orderNumber,
-                summary: `Recorded ₹${payment.amount.toFixed(2)} via ${payment.method} on ${target.orderNumber}`,
-                afterData: payment as unknown as Record<string, unknown>,
-              },
-              ...prev.auditLogs,
-            ]
-          : prev.auditLogs,
-      };
+    const target = stateRef.current.orders.find((o) => o.id === orderId);
+    if (!target) return;
+    const newPay: OrderPayment = { ...payment, id: uid("pay") };
+    const updatedOrder: Order = {
+      ...target,
+      payments: [...target.payments, newPay],
+    };
+    const aud = appendAudit({
+      action: "CREATE",
+      entityType: "OrderPayment",
+      entityId: target.orderNumber,
+      summary: `Recorded ₹${payment.amount.toFixed(2)} via ${payment.method} on ${target.orderNumber}`,
+      afterData: payment as unknown as Record<string, unknown>,
+    });
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((o) => (o.id === orderId ? updatedOrder : o)),
+      auditLogs: [aud, ...prev.auditLogs],
+    }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("orders", orderId, {
+        ...updatedOrder,
+      });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
     });
     notify("Payment recorded in order ledger");
   };
 
+  const saveEstimate = (
+    input: Omit<CostEstimateRecord, "id" | "estimateNumber" | "createdAt">
+  ) => {
+    const seq = String(stateRef.current.savedEstimates.length + 1).padStart(
+      4,
+      "0"
+    );
+    const est: CostEstimateRecord = {
+      ...input,
+      id: uid("est"),
+      estimateNumber: `EST-${new Date().getFullYear()}-${seq}`,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      savedEstimates: [est, ...prev.savedEstimates],
+    }));
+    persistWrite(() =>
+      saveWorkspaceDoc("estimates", est.id, { ...est, _sortMs: ts })
+    );
+    notify(`Saved quote ${est.estimateNumber}`);
+  };
+
+  const saveCalculatorDraft = useCallback(
+    (draft: CalculatorDraft) => {
+      setState((prev) => ({
+        ...prev,
+        calculatorDraft: draft,
+      }));
+      if (calcTimerRef.current) clearTimeout(calcTimerRef.current);
+      calcTimerRef.current = setTimeout(() => {
+        persistWrite(() =>
+          saveWorkspaceDoc("meta", "calculatorDraft", {
+            data: draft,
+            _updatedMs: Date.now(),
+          })
+        );
+      }, 350);
+    },
+    [persistWrite]
+  );
+
+  const saveNewOrderDraft = useCallback(
+    (draft: NewOrderDraft | null) => {
+      setState((prev) => ({
+        ...prev,
+        newOrderDraft: draft,
+      }));
+      if (orderDraftTimerRef.current) clearTimeout(orderDraftTimerRef.current);
+      orderDraftTimerRef.current = setTimeout(() => {
+        persistWrite(() =>
+          draft
+            ? saveWorkspaceDoc("meta", "newOrderDraft", {
+                data: draft,
+                _updatedMs: Date.now(),
+              })
+            : deleteWorkspaceDoc("meta", "newOrderDraft")
+        );
+      }, 350);
+    },
+    [persistWrite]
+  );
+
   const addCustomer = (input: Omit<Customer, "id" | "code">): Customer => {
     const newCust: Customer = {
       ...input,
-      id: `cust-${Date.now()}`,
-      code: `CUST-00${state.customers.length + 1}`,
+      id: uid("cust"),
+      code: `CUST-${String(stateRef.current.customers.length + 1).padStart(3, "0")}`,
     };
+    const aud = appendAudit({
+      action: "CREATE",
+      entityType: "Customer",
+      entityId: newCust.code,
+      summary: `Added customer ${newCust.name}`,
+    });
+    const ts = Date.now();
     setState((prev) => ({
       ...prev,
       customers: [newCust, ...prev.customers],
-      auditLogs: [
-        {
-          id: `aud-${Date.now()}`,
-          timestamp: nowStamp(),
-          actorName: prev.activeUserName,
-          actorRole: prev.activeRole,
-          action: "CREATE",
-          entityType: "Customer",
-          entityId: newCust.code,
-          summary: `Added customer ${newCust.name}`,
-        },
-        ...prev.auditLogs,
-      ],
+      auditLogs: [aud, ...prev.auditLogs],
     }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("customers", newCust.id, {
+        ...newCust,
+        _sortMs: ts,
+      });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
     notify(`Customer ${newCust.name} added`);
     return newCust;
   };
 
   const addExpense = (input: Omit<DailyExpense, "id" | "expenseNumber">) => {
-    const seq = String(state.expenses.length + 1).padStart(4, "0");
+    const seq = String(stateRef.current.expenses.length + 1).padStart(4, "0");
     const num = `EXP-${new Date().getFullYear()}-${seq}`;
+    const newExpense: DailyExpense = {
+      ...input,
+      id: uid("exp"),
+      expenseNumber: num,
+    };
+    const aud = appendAudit({
+      action: "CREATE",
+      entityType: "DailyExpense",
+      entityId: num,
+      summary: `Logged expense ${num}: ${input.title} (₹${input.totalAmount.toFixed(2)})`,
+    });
+    const ts = Date.now();
     setState((prev) => ({
       ...prev,
-      expenses: [
-        { ...input, id: `exp-${Date.now()}`, expenseNumber: num },
-        ...prev.expenses,
-      ],
-      auditLogs: [
-        {
-          id: `aud-${Date.now()}`,
-          timestamp: nowStamp(),
-          actorName: prev.activeUserName,
-          actorRole: prev.activeRole,
-          action: "CREATE",
-          entityType: "DailyExpense",
-          entityId: num,
-          summary: `Logged expense ${num}: ${input.title} (₹${input.totalAmount.toFixed(2)})`,
-        },
-        ...prev.auditLogs,
-      ],
+      expenses: [newExpense, ...prev.expenses],
+      auditLogs: [aud, ...prev.auditLogs],
     }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("expenses", newExpense.id, {
+        ...newExpense,
+        _sortMs: ts,
+      });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
     notify(`Expense ${num} recorded`);
   };
 
   const addWorkshop = (input: Omit<Workshop, "id">) => {
+    const newWs: Workshop = { ...input, id: uid("ws") };
+    const aud = appendAudit({
+      action: "CREATE",
+      entityType: "Workshop",
+      entityId: newWs.code,
+      summary: `Added workshop ${newWs.name}`,
+    });
+    const ts = Date.now();
     setState((prev) => ({
       ...prev,
-      workshops: [...prev.workshops, { ...input, id: `ws-${Date.now()}` }],
+      workshops: [...prev.workshops, newWs],
+      auditLogs: [aud, ...prev.auditLogs],
     }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("workshops", newWs.id, {
+        ...newWs,
+        _sortMs: ts,
+      });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
     notify(`Workshop ${input.name} added`);
+  };
+
+  const addPrinter = (input: Omit<Printer, "id">) => {
+    const newPrinter: Printer = { ...input, id: uid("prt") };
+    const aud = appendAudit({
+      action: "CREATE",
+      entityType: "Printer",
+      entityId: newPrinter.code,
+      summary: `Added printer ${newPrinter.name}`,
+    });
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      printers: [...prev.printers, newPrinter],
+      auditLogs: [aud, ...prev.auditLogs],
+    }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("printers", newPrinter.id, {
+        ...newPrinter,
+        _sortMs: ts,
+      });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
+    notify(`Printer ${input.name} added`);
+  };
+
+  const updatePrinterStatus = (printerId: string, status: PrinterStatus) => {
+    const target = stateRef.current.printers.find((p) => p.id === printerId);
+    if (!target) return;
+    const updated: Printer = { ...target, status };
+    setState((prev) => ({
+      ...prev,
+      printers: prev.printers.map((p) => (p.id === printerId ? updated : p)),
+    }));
+    persistWrite(() =>
+      saveWorkspaceDoc("printers", printerId, { ...updated })
+    );
+    notify(`Printer status set to ${status}`);
+  };
+
+  const addEmployee = (input: Omit<Employee, "id" | "employeeCode">) => {
+    const empCode = `EMP-${String(stateRef.current.employees.length + 1).padStart(2, "0")}`;
+    const newEmp: Employee = {
+      ...input,
+      id: uid("emp"),
+      employeeCode: empCode,
+    };
+    const aud = appendAudit({
+      action: "CREATE",
+      entityType: "Employee",
+      entityId: empCode,
+      summary: `Added employee ${newEmp.name}`,
+    });
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      employees: [...prev.employees, newEmp],
+      auditLogs: [aud, ...prev.auditLogs],
+    }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("employees", newEmp.id, {
+        ...newEmp,
+        _sortMs: ts,
+      });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
+    notify(`Employee ${input.name} added`);
+  };
+
+  const toggleSalaryPaid = (employeeId: string) => {
+    const target = stateRef.current.employees.find((e) => e.id === employeeId);
+    if (!target) return;
+    const updated: Employee = {
+      ...target,
+      salaryPaidForMonth: !target.salaryPaidForMonth,
+    };
+    setState((prev) => ({
+      ...prev,
+      employees: prev.employees.map((e) =>
+        e.id === employeeId ? updated : e
+      ),
+    }));
+    persistWrite(() =>
+      saveWorkspaceDoc("employees", employeeId, { ...updated })
+    );
+    notify("Salary payout status updated");
+  };
+
+  const addInventoryItem = (input: Omit<InventoryItem, "id">) => {
+    const newItem: InventoryItem = { ...input, id: uid("inv") };
+    const aud = appendAudit({
+      action: "CREATE",
+      entityType: "InventoryItem",
+      entityId: newItem.sku,
+      summary: `Added SKU ${newItem.sku} (${newItem.name})`,
+    });
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      inventory: [newItem, ...prev.inventory],
+      auditLogs: [aud, ...prev.auditLogs],
+    }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("inventory", newItem.id, {
+        ...newItem,
+        _sortMs: ts,
+      });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
+    notify(`Inventory item ${input.sku} added`);
   };
 
   const adjustInventoryStock = (
@@ -290,183 +709,107 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     delta: number,
     reason: string
   ) => {
-    setState((prev) => {
-      const item = prev.inventory.find((i) => i.id === itemId);
-      return {
-        ...prev,
-        inventory: prev.inventory.map((i) =>
-          i.id === itemId
-            ? { ...i, currentStock: Math.max(0, i.currentStock + delta) }
-            : i
-        ),
-        auditLogs: item
-          ? [
-              {
-                id: `aud-${Date.now()}`,
-                timestamp: nowStamp(),
-                actorName: prev.activeUserName,
-                actorRole: prev.activeRole,
-                action: "UPDATE",
-                entityType: "InventoryItem",
-                entityId: item.sku,
-                summary: `${delta >= 0 ? "+" : ""}${delta} ${item.unit} on ${item.sku} (${reason})`,
-              },
-              ...prev.auditLogs,
-            ]
-          : prev.auditLogs,
-      };
+    const target = stateRef.current.inventory.find((i) => i.id === itemId);
+    if (!target) return;
+    const updated: InventoryItem = {
+      ...target,
+      currentStock: Math.max(0, target.currentStock + delta),
+    };
+    const aud = appendAudit({
+      action: "UPDATE",
+      entityType: "InventoryItem",
+      entityId: target.sku,
+      summary: `${delta >= 0 ? "+" : ""}${delta} ${target.unit} on ${target.sku} (${reason})`,
+    });
+    const ts = Date.now();
+    setState((prev) => ({
+      ...prev,
+      inventory: prev.inventory.map((i) => (i.id === itemId ? updated : i)),
+      auditLogs: [aud, ...prev.auditLogs],
+    }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("inventory", itemId, { ...updated });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
     });
     notify("Inventory stock updated");
   };
 
-  const updatePrinterStatus = (printerId: string, status: PrinterStatus) => {
-    setState((prev) => ({
-      ...prev,
-      printers: prev.printers.map((p) =>
-        p.id === printerId ? { ...p, status } : p
-      ),
-    }));
-    notify(`Printer status set to ${status}`);
-  };
-
-  const toggleSalaryPaid = (employeeId: string) => {
-    setState((prev) => ({
-      ...prev,
-      employees: prev.employees.map((e) =>
-        e.id === employeeId
-          ? { ...e, salaryPaidForMonth: !e.salaryPaidForMonth }
-          : e
-      ),
-    }));
-    notify("Salary payout status updated");
-  };
-
   const addUser = (input: Omit<DemoUser, "id" | "lastLoginAt">) => {
+    const newUser: DemoUser = {
+      ...input,
+      id: uid("usr"),
+      lastLoginAt: "Invited (pending)",
+    };
+    const aud = appendAudit({
+      action: "CREATE",
+      entityType: "User",
+      entityId: newUser.email,
+      summary: `Added team user ${newUser.name} (${newUser.role})`,
+    });
+    const ts = Date.now();
     setState((prev) => ({
       ...prev,
-      users: [
-        ...prev.users,
-        {
-          ...input,
-          id: `usr-${Date.now()}`,
-          lastLoginAt: "Invited (pending)",
-        },
-      ],
+      users: [...prev.users, newUser],
+      auditLogs: [aud, ...prev.auditLogs],
     }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("users", newUser.id, {
+        ...newUser,
+        _sortMs: ts,
+      });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
     notify(`User ${input.name} added`);
   };
 
   const toggleUserActive = (userId: string) => {
+    const target = stateRef.current.users.find((u) => u.id === userId);
+    if (!target) return;
+    const updated: DemoUser = { ...target, isActive: !target.isActive };
     setState((prev) => ({
       ...prev,
-      users: prev.users.map((u) =>
-        u.id === userId ? { ...u, isActive: !u.isActive } : u
-      ),
+      users: prev.users.map((u) => (u.id === userId ? updated : u)),
     }));
+    persistWrite(() => saveWorkspaceDoc("users", userId, { ...updated }));
     notify("User access updated");
   };
 
   const updateSettings = (settings: BusinessSettings) => {
+    const aud = appendAudit({
+      action: "SETTINGS_UPDATE",
+      entityType: "BusinessSetting",
+      entityId: "default",
+      summary: "Updated Veoma Labs business & costing settings",
+    });
+    const ts = Date.now();
     setState((prev) => ({
       ...prev,
       settings,
-      auditLogs: [
-        {
-          id: `aud-${Date.now()}`,
-          timestamp: nowStamp(),
-          actorName: prev.activeUserName,
-          actorRole: prev.activeRole,
-          action: "SETTINGS_UPDATE",
-          entityType: "BusinessSetting",
-          entityId: "default",
-          summary: "Updated Veoma Labs business & costing settings",
-        },
-        ...prev.auditLogs,
-      ],
+      auditLogs: [aud, ...prev.auditLogs],
     }));
+    persistWrite(async () => {
+      const r1 = await saveWorkspaceDoc("meta", "settings", {
+        data: settings,
+        _updatedMs: ts,
+      });
+      await saveWorkspaceDoc("auditLogs", aud.id, { ...aud, _sortMs: ts });
+      return r1;
+    });
     notify("Settings saved");
   };
 
-  const updateOrder = (
-    orderId: string,
-    patch: Partial<Omit<Order, "id" | "orderNumber" | "invoiceNumber">>
-  ) => {
-    setState((prev) => {
-      const target = prev.orders.find((o) => o.id === orderId);
-      return {
-        ...prev,
-        orders: prev.orders.map((o) =>
-          o.id === orderId ? { ...o, ...patch } : o
-        ),
-        auditLogs: target
-          ? [
-              {
-                id: `aud-${Date.now()}`,
-                timestamp: nowStamp(),
-                actorName: prev.activeUserName,
-                actorRole: prev.activeRole,
-                action: "UPDATE",
-                entityType: "Order",
-                entityId: target.orderNumber,
-                summary: `Updated line items / details on ${target.orderNumber}`,
-              },
-              ...prev.auditLogs,
-            ]
-          : prev.auditLogs,
-      };
-    });
-    notify("Order updated");
-  };
-
-  const saveEstimate = (
-    input: Omit<CostEstimateRecord, "id" | "estimateNumber" | "createdAt">
-  ) => {
-    const seq = String(state.savedEstimates.length + 1).padStart(4, "0");
-    const est: CostEstimateRecord = {
-      ...input,
-      id: `est-${Date.now()}`,
-      estimateNumber: `EST-${new Date().getFullYear()}-${seq}`,
-      createdAt: new Date().toISOString().slice(0, 10),
-    };
-    setState((prev) => ({
-      ...prev,
-      savedEstimates: [est, ...prev.savedEstimates],
-    }));
-    notify(`Saved quote ${est.estimateNumber}`);
-  };
-
-  const addPrinter = (input: Omit<Printer, "id">) => {
-    setState((prev) => ({
-      ...prev,
-      printers: [...prev.printers, { ...input, id: `prt-${Date.now()}` }],
-    }));
-    notify(`Printer ${input.name} added`);
-  };
-
-  const addEmployee = (input: Omit<Employee, "id" | "employeeCode">) => {
-    const empCode = `EMP-${String(state.employees.length + 1).padStart(2, "0")}`;
-    setState((prev) => ({
-      ...prev,
-      employees: [
-        ...prev.employees,
-        { ...input, id: `emp-${Date.now()}`, employeeCode: empCode },
-      ],
-    }));
-    notify(`Employee ${input.name} added`);
-  };
-
-  const addInventoryItem = (input: Omit<InventoryItem, "id">) => {
-    setState((prev) => ({
-      ...prev,
-      inventory: [{ ...input, id: `inv-${Date.now()}` }, ...prev.inventory],
-    }));
-    notify(`Inventory item ${input.sku} added`);
-  };
-
   const resetDemoData = () => {
+    isClearingRef.current = true;
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(LEGACY_STORAGE_KEY);
     setState(INITIAL_DEMO_STATE);
+    persistWrite(async () => {
+      await clearCloudWorkspace();
+      isClearingRef.current = false;
+      return { ok: true };
+    });
     notify("Workspace data cleared", "info");
   };
 
@@ -475,6 +818,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       value={{
         state,
         hydrated,
+        syncStatus,
         notify,
         setActiveRole,
         addOrder,
@@ -482,6 +826,8 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         updateOrderStatus,
         recordOrderPayment,
         saveEstimate,
+        saveCalculatorDraft,
+        saveNewOrderDraft,
         addCustomer,
         addExpense,
         addWorkshop,

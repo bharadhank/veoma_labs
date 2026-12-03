@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { ROLE_LABELS, UserRole } from "@/lib/rbac";
+import { saveWorkspaceDoc } from "@/lib/firestore-store";
+import { AuditEntry } from "@/lib/demo-data";
 
 const ROLE_OPTIONS: Array<{
   role: UserRole;
@@ -57,23 +59,46 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   const persistRoleAndEnter = (targetEmail?: string) => {
+    const cleanEmail = targetEmail?.trim() || "";
+    const displayName =
+      (cleanEmail
+        ? cleanEmail.split("@")[0].replace(/[._-]+/g, " ")
+        : ROLE_LABELS[selectedRole]) || ROLE_LABELS[selectedRole];
+    const loginAudit: AuditEntry = {
+      id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+      actorName: displayName,
+      actorRole: selectedRole,
+      action: "LOGIN",
+      entityType: "Session",
+      entityId: cleanEmail || selectedRole,
+      summary: cleanEmail
+        ? `Signed in as ${displayName} (${cleanEmail}, ${ROLE_LABELS[selectedRole]})`
+        : `Entered studio directly as ${ROLE_LABELS[selectedRole]}`,
+    };
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-      const displayName = targetEmail
-        ? targetEmail.split("@")[0].replace(/[._-]+/g, " ")
-        : ROLE_LABELS[selectedRole];
+      const existingLogs = Array.isArray(parsed.auditLogs)
+        ? (parsed.auditLogs as AuditEntry[])
+        : [];
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
           ...parsed,
           activeRole: selectedRole,
-          activeUserName: displayName || ROLE_LABELS[selectedRole],
+          activeUserName: displayName,
+          activeEmail: cleanEmail || undefined,
+          auditLogs: [loginAudit, ...existingLogs],
         })
       );
     } catch {
       // Ignore storage errors
     }
+    void saveWorkspaceDoc("auditLogs", loginAudit.id, {
+      ...loginAudit,
+      _sortMs: Date.now(),
+    });
     router.push("/");
   };
 

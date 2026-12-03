@@ -1,5 +1,12 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { getAnalytics, isSupported, type Analytics } from "firebase/analytics";
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey:
@@ -22,6 +29,29 @@ const firebaseConfig = {
 
 export function getFirebaseApp(): FirebaseApp {
   return getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+}
+
+let firestoreInstance: Firestore | null = null;
+
+/**
+ * Returns the singleton Cloud Firestore client with multi-tab persistent cache
+ * when running in a browser, falling back gracefully to default in-memory cache.
+ */
+export function getFirestoreDb(): Firestore | null {
+  if (typeof window === "undefined") return null;
+  if (firestoreInstance) return firestoreInstance;
+
+  const app = getFirebaseApp();
+  try {
+    firestoreInstance = initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    });
+  } catch {
+    firestoreInstance = getFirestore(app);
+  }
+  return firestoreInstance;
 }
 
 let analyticsInstance: Analytics | null = null;

@@ -2,6 +2,29 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isAllowedCollection(col) {
+      return col in [
+        'meta',
+        'orders',
+        'customers',
+        'expenses',
+        'workshops',
+        'printers',
+        'inventory',
+        'employees',
+        'users',
+        'estimates',
+        'auditLogs'
+      ];
+    }
+
+    match /workspaces/veoma-labs/{col}/{docId} {
+      allow read: if isAllowedCollection(col);
+      allow create, update: if isAllowedCollection(col)
+        && request.resource.data.keys().size() <= 64;
+      allow delete: if isAllowedCollection(col);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

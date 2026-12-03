@@ -239,11 +239,45 @@ export interface CostEstimateRecord {
   createdAt: string;
 }
 
+export interface CalculatorDraft {
+  selectedMaterial: MaterialType;
+  partName: string;
+  quantity: number;
+  weightGrams: number;
+  printTimeHours: number;
+  costPerKg: number;
+  wastagePct: number;
+  powerWatts: number;
+  electricityRate: number;
+  machineRatePerHr: number;
+  laborHours: number;
+  laborRatePerHr: number;
+  packagingPerOrder: number;
+  marginPct: number;
+  gstRate: number;
+}
+
+export interface NewOrderDraft {
+  customerId: string;
+  workshopId: string;
+  dueDate: string;
+  gstSupplyType: GstSupplyType;
+  discountAmount: number;
+  shippingCharge: number;
+  advancePaid: number;
+  notes: string;
+  items: OrderItem[];
+  attachments: OrderAttachment[];
+}
+
 export interface DemoState {
   activeRole: UserRole;
   activeUserName: string;
+  activeEmail?: string;
   settings: BusinessSettings;
   materials: MaterialProfile[];
+  calculatorDraft: CalculatorDraft;
+  newOrderDraft: NewOrderDraft | null;
   savedEstimates: CostEstimateRecord[];
   workshops: Workshop[];
   printers: Printer[];
@@ -380,6 +414,24 @@ export const INITIAL_DEMO_STATE: DemoState = {
     },
   ],
   savedEstimates: [],
+  calculatorDraft: {
+    selectedMaterial: "PLA",
+    partName: "",
+    quantity: 1,
+    weightGrams: 0,
+    printTimeHours: 0,
+    costPerKg: 1200,
+    wastagePct: 5,
+    powerWatts: 150,
+    electricityRate: 8.5,
+    machineRatePerHr: 35,
+    laborHours: 0,
+    laborRatePerHr: 150,
+    packagingPerOrder: 0,
+    marginPct: 35,
+    gstRate: 18,
+  },
+  newOrderDraft: null,
   workshops: [],
   printers: [],
   customers: [],

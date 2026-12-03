@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
-import { BusinessSettings, INITIAL_DEMO_STATE } from "@/lib/demo-data";
+import { BusinessSettings } from "@/lib/demo-data";
 import {
   BTN_PRIMARY,
   BTN_SECONDARY,
@@ -14,11 +14,17 @@ import {
 
 export default function SettingsPage() {
   const { state, updateSettings, resetDemoData } = useDemoStore();
-  const [form, setForm] = useState<BusinessSettings>(state.settings);
+  const [draft, setDraft] = useState<BusinessSettings | null>(null);
+
+  const form = draft ?? state.settings;
+  const setForm = (next: BusinessSettings) => {
+    setDraft(next);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     updateSettings(form);
+    setDraft(null);
   };
 
   return (
@@ -31,7 +37,7 @@ export default function SettingsPage() {
             type="button"
             onClick={() => {
               resetDemoData();
-              setForm(INITIAL_DEMO_STATE.settings);
+              setDraft(null);
             }}
             className={BTN_SECONDARY}
           >

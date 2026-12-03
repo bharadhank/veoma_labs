@@ -10,10 +10,13 @@ import {
   Calculator,
   ChevronsUpDown,
   ClipboardList,
+  Cloud,
+  CloudOff,
   Cpu,
   FileSpreadsheet,
   Layers,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
   Moon,
@@ -60,7 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
-  const { state, hydrated, setActiveRole } = useDemoStore();
+  const { state, hydrated, syncStatus, setActiveRole } = useDemoStore();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
@@ -425,6 +428,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <span
+              title={
+                syncStatus === "synced"
+                  ? "All entered data is saved to Cloud Firestore"
+                  : syncStatus === "saving"
+                    ? "Saving changes to Cloud Firestore..."
+                    : syncStatus === "offline"
+                      ? "Offline — changes saved locally and queued for cloud sync"
+                      : syncStatus === "error"
+                        ? "Cloud sync issue — saved locally"
+                        : "Connecting to Cloud Firestore..."
+              }
+              className={`hidden sm:inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium ${
+                syncStatus === "error"
+                  ? "border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--danger)]"
+                  : syncStatus === "offline"
+                    ? "border-[var(--warning)]/30 bg-[var(--warning-soft)] text-[var(--warning)]"
+                    : "border-[var(--border-subtle)] bg-[var(--surface-panel)] text-[var(--ink-secondary)]"
+              }`}
+            >
+              {syncStatus === "saving" || syncStatus === "connecting" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-text)]" />
+              ) : syncStatus === "offline" || syncStatus === "error" ? (
+                <CloudOff className="h-3.5 w-3.5" />
+              ) : (
+                <Cloud className="h-3.5 w-3.5 text-[var(--success)]" />
+              )}
+              <span className="hidden md:inline">
+                {syncStatus === "saving"
+                  ? "Saving..."
+                  : syncStatus === "connecting"
+                    ? "Syncing..."
+                    : syncStatus === "offline"
+                      ? "Saved Locally"
+                      : syncStatus === "error"
+                        ? "Local Fallback"
+                        : "Cloud Saved"}
+              </span>
+            </span>
+
             {hasPermission(state.activeRole, "orders", "create") && (
               <Link
                 href="/orders/new"
