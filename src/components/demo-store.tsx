@@ -11,6 +11,7 @@ import {
   DemoUser,
   Employee,
   INITIAL_DEMO_STATE,
+  InventoryItem,
   Order,
   OrderPayment,
   OrderStatus,
@@ -20,7 +21,8 @@ import {
 } from "@/lib/demo-data";
 import { UserRole } from "@/lib/rbac";
 
-const STORAGE_KEY = "veoma-labs-ui-demo-v1";
+const STORAGE_KEY = "veoma-labs-ui-v2";
+const LEGACY_STORAGE_KEY = "veoma-labs-ui-demo-v1";
 
 interface ToastMessage {
   id: string;
@@ -43,6 +45,7 @@ interface DemoStoreContextValue {
   addWorkshop: (workshop: Omit<Workshop, "id">) => void;
   addPrinter: (printer: Omit<Printer, "id">) => void;
   addEmployee: (employee: Omit<Employee, "id" | "employeeCode">) => void;
+  addInventoryItem: (item: Omit<InventoryItem, "id">) => void;
   adjustInventoryStock: (itemId: string, delta: number, reason: string) => void;
   updatePrinterStatus: (printerId: string, status: PrinterStatus) => void;
   toggleSalaryPaid: (employeeId: string) => void;
@@ -61,6 +64,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as DemoState;
@@ -74,7 +78,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         }
       }
     } catch {
-      // Fall back to initial demo data
+      // Fall back to clean empty state
     } finally {
       setHydrated(true);
     }
@@ -124,12 +128,12 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   const addOrder = (
     input: Omit<Order, "id" | "orderNumber" | "invoiceNumber">
   ): Order => {
-    const seq = 147 + state.orders.length;
+    const seq = String(state.orders.length + 1).padStart(4, "0");
     const newOrder: Order = {
       ...input,
       id: `ord-${Date.now()}`,
-      orderNumber: `VL-2026-0${seq}`,
-      invoiceNumber: `INV-${state.settings.invoicePrefix}-0${seq}`,
+      orderNumber: `VL-${new Date().getFullYear()}-${seq}`,
+      invoiceNumber: `INV-${state.settings.invoicePrefix}-${seq}`,
     };
     setState((prev) => ({
       ...prev,
@@ -248,7 +252,8 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addExpense = (input: Omit<DailyExpense, "id" | "expenseNumber">) => {
-    const num = `EXP-2026-0${86 + state.expenses.length}`;
+    const seq = String(state.expenses.length + 1).padStart(4, "0");
+    const num = `EXP-${new Date().getFullYear()}-${seq}`;
     setState((prev) => ({
       ...prev,
       expenses: [
@@ -416,11 +421,11 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   const saveEstimate = (
     input: Omit<CostEstimateRecord, "id" | "estimateNumber" | "createdAt">
   ) => {
-    const seq = 35 + state.savedEstimates.length;
+    const seq = String(state.savedEstimates.length + 1).padStart(4, "0");
     const est: CostEstimateRecord = {
       ...input,
       id: `est-${Date.now()}`,
-      estimateNumber: `EST-2026-0${seq}`,
+      estimateNumber: `EST-${new Date().getFullYear()}-${seq}`,
       createdAt: new Date().toISOString().slice(0, 10),
     };
     setState((prev) => ({
@@ -439,7 +444,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addEmployee = (input: Omit<Employee, "id" | "employeeCode">) => {
-    const empCode = `EMP-0${state.employees.length + 1}`;
+    const empCode = `EMP-${String(state.employees.length + 1).padStart(2, "0")}`;
     setState((prev) => ({
       ...prev,
       employees: [
@@ -450,10 +455,19 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     notify(`Employee ${input.name} added`);
   };
 
+  const addInventoryItem = (input: Omit<InventoryItem, "id">) => {
+    setState((prev) => ({
+      ...prev,
+      inventory: [{ ...input, id: `inv-${Date.now()}` }, ...prev.inventory],
+    }));
+    notify(`Inventory item ${input.sku} added`);
+  };
+
   const resetDemoData = () => {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
     setState(INITIAL_DEMO_STATE);
-    notify("Demo workspace data reset to defaults", "info");
+    notify("Workspace data cleared", "info");
   };
 
   return (
@@ -473,6 +487,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         addWorkshop,
         addPrinter,
         addEmployee,
+        addInventoryItem,
         adjustInventoryStock,
         updatePrinterStatus,
         toggleSalaryPaid,
