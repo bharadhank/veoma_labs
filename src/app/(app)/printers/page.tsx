@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
-import { PrinterStatus } from "@/lib/demo-data";
+import { Printer, PrinterStatus } from "@/lib/demo-data";
 import { formatInr } from "@/lib/finance";
 import {
   Badge,
@@ -20,9 +20,11 @@ import {
 const STATUSES: PrinterStatus[] = ["IDLE", "PRINTING", "MAINTENANCE", "OFFLINE"];
 
 export default function PrintersPage() {
-  const { state, updatePrinterStatus, addPrinter } = useDemoStore();
+  const { state, updatePrinterStatus, addPrinter, updatePrinter } =
+    useDemoStore();
   const [filter, setFilter] = useState<"ALL" | PrinterStatus>("ALL");
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -32,26 +34,74 @@ export default function PrintersPage() {
   const [buildVolume, setBuildVolume] = useState("256×256×256 mm");
   const [watts, setWatts] = useState("350");
   const [depRate, setDepRate] = useState("40");
+  const [totalPrintHours, setTotalPrintHours] = useState("0");
+  const [activeJobName, setActiveJobName] = useState("");
+  const [activeJobProgress, setActiveJobProgress] = useState("0");
+
+  const openCreateModal = () => {
+    setEditingId(null);
+    setCode("");
+    setName("");
+    setModel("");
+    setWorkshopId(state.workshops[0]?.id ?? "");
+    setNozzle("0.4");
+    setBuildVolume("256×256×256 mm");
+    setWatts("350");
+    setDepRate("40");
+    setTotalPrintHours("0");
+    setActiveJobName("");
+    setActiveJobProgress("0");
+    setOpen(true);
+  };
+
+  const openEditModal = (p: Printer) => {
+    setEditingId(p.id);
+    setCode(p.code);
+    setName(p.name);
+    setModel(p.model);
+    setWorkshopId(p.workshopId);
+    setNozzle(String(p.nozzleDiameterMm));
+    setBuildVolume(p.buildVolume);
+    setWatts(String(p.powerRatingWatts));
+    setDepRate(String(p.depreciationPerHour));
+    setTotalPrintHours(String(p.totalPrintHours));
+    setActiveJobName(p.activeJobName ?? "");
+    setActiveJobProgress(String(p.activeJobProgress ?? 0));
+    setOpen(true);
+  };
 
   const handleAddPrinter = (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim() || !name.trim()) return;
-    addPrinter({
+    const basePayload = {
       workshopId,
       code: code.trim().toUpperCase(),
       name: name.trim(),
       model: model.trim() || name.trim(),
-      status: "IDLE",
       nozzleDiameterMm: Number(nozzle) || 0.4,
       buildVolume: buildVolume.trim() || "256×256×256 mm",
       powerRatingWatts: Number(watts) || 300,
       depreciationPerHour: Number(depRate) || 35,
-      totalPrintHours: 0,
-      lastMaintenanceAt: new Date().toISOString().slice(0, 10),
-    });
+      totalPrintHours: Number(totalPrintHours) || 0,
+      activeJobName: activeJobName.trim() || undefined,
+      activeJobProgress: activeJobName.trim()
+        ? Math.min(100, Math.max(0, Number(activeJobProgress) || 0))
+        : undefined,
+    };
+    if (editingId) {
+      updatePrinter(editingId, basePayload);
+    } else {
+      addPrinter({
+        ...basePayload,
+        status: activeJobName.trim() ? "PRINTING" : "IDLE",
+        lastMaintenanceAt: new Date().toISOString().slice(0, 10),
+      });
+    }
+    setEditingId(null);
     setCode("");
     setName("");
     setModel("");
+    setActiveJobName("");
     setOpen(false);
   };
 
@@ -67,7 +117,7 @@ export default function PrintersPage() {
         title="Printers"
         subtitle="3D printer fleet utilization, active print progress, power specs, and status control."
         actions={
-          <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+          <button type="button" onClick={openCreateModal} className={BTN_PRIMARY}>
             <Plus className="h-4 w-4" />
             <span>Add Printer</span>
           </button>
@@ -135,19 +185,29 @@ export default function PrintersPage() {
                       {printer.code} • {workshop?.name ?? "Unassigned"}
                     </div>
                   </div>
-                  <Badge
-                    variant={
-                      printer.status === "PRINTING"
-                        ? "info"
-                        : printer.status === "IDLE"
-                          ? "success"
-                          : printer.status === "MAINTENANCE"
-                            ? "warning"
-                            : "danger"
-                    }
-                  >
-                    {printer.status}
-                  </Badge>
+                  <div className="flex items-center gap-1.5">
+                    <Badge
+                      variant={
+                        printer.status === "PRINTING"
+                          ? "info"
+                          : printer.status === "IDLE"
+                            ? "success"
+                            : printer.status === "MAINTENANCE"
+                              ? "warning"
+                              : "danger"
+                      }
+                    >
+                      {printer.status}
+                    </Badge>
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(printer)}
+                      aria-label={`Edit ${printer.name}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 {printer.activeJobName && printer.status === "PRINTING" && (
@@ -220,7 +280,14 @@ export default function PrintersPage() {
       </div>
       )}
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Add 3D Printer">
+      <Modal
+        open={open}
+        onClose={() => {
+          setEditingId(null);
+          setOpen(false);
+        }}
+        title={editingId ? "Edit 3D Printer" : "Add 3D Printer"}
+      >
         <form onSubmit={handleAddPrinter} className="space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
@@ -307,6 +374,37 @@ export default function PrintersPage() {
                 type="text"
                 value={buildVolume}
                 onChange={(e) => setBuildVolume(e.target.value)}
+                className={INPUT_CLS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Total Runtime (hrs)</label>
+              <input
+                type="number"
+                min={0}
+                value={totalPrintHours}
+                onChange={(e) => setTotalPrintHours(e.target.value)}
+                className={INPUT_CLS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Active Job Name</label>
+              <input
+                type="text"
+                value={activeJobName}
+                onChange={(e) => setActiveJobName(e.target.value)}
+                placeholder="Optional active print job"
+                className={INPUT_CLS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Job Progress (%)</label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={activeJobProgress}
+                onChange={(e) => setActiveJobProgress(e.target.value)}
                 className={INPUT_CLS}
               />
             </div>

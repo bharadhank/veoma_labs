@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Building2, Plus } from "lucide-react";
+import { Building2, Pencil, Plus } from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
-import { computeOrderTotals } from "@/lib/demo-data";
+import { computeOrderTotals, Workshop } from "@/lib/demo-data";
 import { formatInr } from "@/lib/finance";
 import {
   Badge,
@@ -17,8 +17,9 @@ import {
 } from "@/components/ui";
 
 export default function WorkshopsPage() {
-  const { state, addWorkshop } = useDemoStore();
+  const { state, addWorkshop, updateWorkshop } = useDemoStore();
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -27,10 +28,32 @@ export default function WorkshopsPage() {
   const [monthlyRent, setMonthlyRent] = useState("20000");
   const [electricityRate, setElectricityRate] = useState("8.5");
 
+  const openCreateModal = () => {
+    setEditingId(null);
+    setCode("");
+    setName("");
+    setCity("Chennai");
+    setAddress("");
+    setMonthlyRent("20000");
+    setElectricityRate("8.5");
+    setOpen(true);
+  };
+
+  const openEditModal = (ws: Workshop) => {
+    setEditingId(ws.id);
+    setCode(ws.code);
+    setName(ws.name);
+    setCity(ws.city);
+    setAddress(ws.address);
+    setMonthlyRent(String(ws.monthlyRent));
+    setElectricityRate(String(ws.electricityRatePerKwh));
+    setOpen(true);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim() || !name.trim()) return;
-    addWorkshop({
+    const payload = {
       code: code.trim().toUpperCase(),
       name: name.trim(),
       city: city.trim(),
@@ -39,7 +62,13 @@ export default function WorkshopsPage() {
       monthlyRent: Number(monthlyRent) || 0,
       electricityRatePerKwh: Number(electricityRate) || 8.5,
       isActive: true,
-    });
+    };
+    if (editingId) {
+      updateWorkshop(editingId, payload);
+    } else {
+      addWorkshop(payload);
+    }
+    setEditingId(null);
     setCode("");
     setName("");
     setAddress("");
@@ -52,7 +81,7 @@ export default function WorkshopsPage() {
         title="Workshops"
         subtitle="Production locations, electricity tariffs, printer allocation, and revenue contribution."
         actions={
-          <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+          <button type="button" onClick={openCreateModal} className={BTN_PRIMARY}>
             <Plus className="h-4 w-4" />
             <span>Add Workshop</span>
           </button>
@@ -64,7 +93,7 @@ export default function WorkshopsPage() {
           title="No workshops configured"
           description="Create your first print studio or workshop location to assign printers, staff, and electricity tariffs."
           action={
-            <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+            <button type="button" onClick={openCreateModal} className={BTN_PRIMARY}>
               <Plus className="h-4 w-4" />
               <span>Add Workshop</span>
             </button>
@@ -101,9 +130,19 @@ export default function WorkshopsPage() {
                     </p>
                   </div>
                 </div>
-                <Badge variant={ws.isActive ? "success" : "neutral"}>
-                  {ws.isActive ? "Active" : "Inactive"}
-                </Badge>
+                <div className="flex items-center gap-1.5">
+                  <Badge variant={ws.isActive ? "success" : "neutral"}>
+                    {ws.isActive ? "Active" : "Inactive"}
+                  </Badge>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(ws)}
+                    aria-label={`Edit ${ws.name}`}
+                    className="flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-4">
@@ -147,7 +186,14 @@ export default function WorkshopsPage() {
       </div>
       )}
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Add Workshop">
+      <Modal
+        open={open}
+        onClose={() => {
+          setEditingId(null);
+          setOpen(false);
+        }}
+        title={editingId ? "Edit Workshop" : "Add Workshop"}
+      >
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>

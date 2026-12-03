@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Pencil, Plus, Search } from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
-import { computeOrderTotals } from "@/lib/demo-data";
+import { computeOrderTotals, Customer } from "@/lib/demo-data";
 import { formatInr } from "@/lib/finance";
 import {
   Badge,
@@ -17,9 +17,10 @@ import {
 } from "@/components/ui";
 
 export default function CustomersPage() {
-  const { state, addCustomer } = useDemoStore();
+  const { state, addCustomer, updateCustomer } = useDemoStore();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const [name, setName] = useState("");
   const [companyName, setCompanyName] = useState("");
@@ -56,10 +57,38 @@ export default function CustomersPage() {
     return { count: orders.length, totalBilled, balanceDue };
   };
 
+  const openCreateModal = () => {
+    setEditingId(null);
+    setName("");
+    setCompanyName("");
+    setPhone("");
+    setEmail("");
+    setGstin("");
+    setCity("Chennai");
+    setStateName("Tamil Nadu");
+    setStateCode("33");
+    setBillingAddress("");
+    setOpen(true);
+  };
+
+  const openEditModal = (cust: Customer) => {
+    setEditingId(cust.id);
+    setName(cust.name);
+    setCompanyName(cust.companyName ?? "");
+    setPhone(cust.phone);
+    setEmail(cust.email);
+    setGstin(cust.gstin ?? "");
+    setCity(cust.city);
+    setStateName(cust.stateName);
+    setStateCode(cust.stateCode);
+    setBillingAddress(cust.billingAddress);
+    setOpen(true);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) return;
-    addCustomer({
+    const payload = {
       name: name.trim(),
       companyName: companyName.trim() || undefined,
       phone: phone.trim(),
@@ -69,7 +98,13 @@ export default function CustomersPage() {
       stateName: stateName.trim(),
       stateCode: stateCode.trim(),
       billingAddress: billingAddress.trim() || city.trim(),
-    });
+    };
+    if (editingId) {
+      updateCustomer(editingId, payload);
+    } else {
+      addCustomer(payload);
+    }
+    setEditingId(null);
     setName("");
     setCompanyName("");
     setPhone("");
@@ -85,7 +120,7 @@ export default function CustomersPage() {
         title="Customers"
         subtitle="B2B and B2C client profiles, GSTIN state codes, and receivables."
         actions={
-          <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+          <button type="button" onClick={openCreateModal} className={BTN_PRIMARY}>
             <Plus className="h-4 w-4" />
             <span>Add Customer</span>
           </button>
@@ -110,7 +145,7 @@ export default function CustomersPage() {
           title="No customers yet"
           description="Add your first B2B or B2C customer to track orders, GSTINs, and balances."
           action={
-            <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+            <button type="button" onClick={openCreateModal} className={BTN_PRIMARY}>
               <Plus className="h-4 w-4" />
               <span>Add Customer</span>
             </button>
@@ -130,6 +165,7 @@ export default function CustomersPage() {
                 <th className="px-4 py-3 font-semibold text-right">Orders</th>
                 <th className="px-4 py-3 font-semibold text-right">Total Billed</th>
                 <th className="px-4 py-3 font-semibold text-right">Balance Due</th>
+                <th className="px-4 py-3 font-semibold text-right">Edit</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -176,6 +212,17 @@ export default function CustomersPage() {
                         <span className="text-[var(--success)]">₹0.00</span>
                       )}
                     </td>
+                    <td className="px-4 py-3.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(cust)}
+                        aria-label={`Edit ${cust.name}`}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-2.5 text-xs font-medium hover:bg-[var(--surface-hover)]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Edit</span>
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
@@ -202,9 +249,19 @@ export default function CustomersPage() {
                     {cust.companyName ? cust.name : cust.code}
                   </div>
                 </div>
-                <Badge variant={cust.gstin ? "info" : "neutral"}>
-                  {cust.gstin ? "B2B" : "B2C"}
-                </Badge>
+                <div className="flex items-center gap-1.5">
+                  <Badge variant={cust.gstin ? "info" : "neutral"}>
+                    {cust.gstin ? "B2B" : "B2C"}
+                  </Badge>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(cust)}
+                    aria-label={`Edit ${cust.name}`}
+                    className="flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               <div className="mt-2 space-y-0.5 text-xs text-[var(--ink-secondary)]">
                 <div>{cust.phone}</div>
@@ -241,8 +298,11 @@ export default function CustomersPage() {
 
       <Modal
         open={open}
-        onClose={() => setOpen(false)}
-        title="Add Customer"
+        onClose={() => {
+          setEditingId(null);
+          setOpen(false);
+        }}
+        title={editingId ? "Edit Customer" : "Add Customer"}
         description="Store GSTIN and state code for automatic CGST+SGST / IGST detection."
       >
         <form onSubmit={handleSubmit} className="space-y-3.5">

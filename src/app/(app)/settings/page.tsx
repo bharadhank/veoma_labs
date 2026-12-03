@@ -224,7 +224,16 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <span
+            className={`text-xs font-medium ${
+              draft !== null
+                ? "text-[var(--warning)]"
+                : "text-[var(--ink-muted)]"
+            }`}
+          >
+            {draft !== null ? "Unsaved changes" : "All settings saved"}
+          </span>
           <button type="submit" className={BTN_PRIMARY}>
             <Save className="h-4 w-4" />
             <span>Save Settings</span>

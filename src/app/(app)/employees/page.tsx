@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, Plus } from "lucide-react";
+import { CheckCircle2, Pencil, Plus } from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
+import { Employee } from "@/lib/demo-data";
 import { formatInr, roundMoney } from "@/lib/finance";
 import {
   Badge,
@@ -17,33 +18,73 @@ import {
 } from "@/components/ui";
 
 export default function EmployeesPage() {
-  const { state, toggleSalaryPaid, addEmployee } = useDemoStore();
+  const { state, toggleSalaryPaid, addEmployee, updateEmployee } =
+    useDemoStore();
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [designation, setDesignation] = useState("");
   const [workshopId, setWorkshopId] = useState(state.workshops[0]?.id ?? "");
   const [monthlySalary, setMonthlySalary] = useState("24000");
+  const [overtimeBonus, setOvertimeBonus] = useState("0");
+  const [deductions, setDeductions] = useState("0");
   const [upiId, setUpiId] = useState("");
+
+  const openCreateModal = () => {
+    setEditingId(null);
+    setName("");
+    setPhone("");
+    setDesignation("");
+    setWorkshopId(state.workshops[0]?.id ?? "");
+    setMonthlySalary("24000");
+    setOvertimeBonus("0");
+    setDeductions("0");
+    setUpiId("");
+    setOpen(true);
+  };
+
+  const openEditModal = (emp: Employee) => {
+    setEditingId(emp.id);
+    setName(emp.name);
+    setPhone(emp.phone);
+    setDesignation(emp.designation);
+    setWorkshopId(emp.workshopId);
+    setMonthlySalary(String(emp.monthlySalary));
+    setOvertimeBonus(String(emp.overtimeBonus));
+    setDeductions(String(emp.deductions));
+    setUpiId(emp.upiId);
+    setOpen(true);
+  };
 
   const handleAddEmployee = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) return;
-    addEmployee({
+    const basePayload = {
       name: name.trim(),
       phone: phone.trim(),
       designation: designation.trim() || "Print Technician",
       workshopId,
       monthlySalary: Number(monthlySalary) || 20000,
-      overtimeBonus: 0,
-      deductions: 0,
-      salaryPaidForMonth: false,
-      joinDate: new Date().toISOString().slice(0, 10),
+      overtimeBonus: Number(overtimeBonus) || 0,
+      deductions: Number(deductions) || 0,
       upiId: upiId.trim() || "staff@upi",
-    });
+    };
+    if (editingId) {
+      updateEmployee(editingId, basePayload);
+    } else {
+      addEmployee({
+        ...basePayload,
+        salaryPaidForMonth: false,
+        joinDate: new Date().toISOString().slice(0, 10),
+      });
+    }
+    setEditingId(null);
     setName("");
     setPhone("");
     setDesignation("");
+    setOvertimeBonus("0");
+    setDeductions("0");
     setUpiId("");
     setOpen(false);
   };
@@ -69,7 +110,7 @@ export default function EmployeesPage() {
         title="Employees & Salaries"
         subtitle="Studio staff roster, workshop assignments, and monthly payroll payout status."
         actions={
-          <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+          <button type="button" onClick={openCreateModal} className={BTN_PRIMARY}>
             <Plus className="h-4 w-4" />
             <span>Add Employee</span>
           </button>
@@ -100,7 +141,7 @@ export default function EmployeesPage() {
           title="No employees added yet"
           description="Add studio staff to manage workshop assignments and monthly salary payouts."
           action={
-            <button type="button" onClick={() => setOpen(true)} className={BTN_PRIMARY}>
+            <button type="button" onClick={openCreateModal} className={BTN_PRIMARY}>
               <Plus className="h-4 w-4" />
               <span>Add Employee</span>
             </button>
@@ -151,20 +192,30 @@ export default function EmployeesPage() {
                       {formatInr(net)}
                     </td>
                     <td className="px-4 py-3.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => toggleSalaryPaid(emp.id)}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
-                      >
-                        <CheckCircle2
-                          className={`h-3.5 w-3.5 ${
-                            emp.salaryPaidForMonth
-                              ? "text-[var(--success)]"
-                              : "text-[var(--ink-muted)]"
-                          }`}
-                        />
-                        <span>{emp.salaryPaidForMonth ? "Paid" : "Mark Paid"}</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(emp)}
+                          aria-label={`Edit ${emp.name}`}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--surface-hover)]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleSalaryPaid(emp.id)}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
+                        >
+                          <CheckCircle2
+                            className={`h-3.5 w-3.5 ${
+                              emp.salaryPaidForMonth
+                                ? "text-[var(--success)]"
+                                : "text-[var(--ink-muted)]"
+                            }`}
+                          />
+                          <span>{emp.salaryPaidForMonth ? "Paid" : "Mark Paid"}</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -198,13 +249,23 @@ export default function EmployeesPage() {
                 <span>
                   Net Pay: <strong className="text-sm">{formatInr(net)}</strong>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => toggleSalaryPaid(emp.id)}
-                  className="min-h-9 rounded-lg border border-[var(--border-strong)] px-3 font-medium"
-                >
-                  {emp.salaryPaidForMonth ? "Set Pending" : "Mark Paid"}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(emp)}
+                    aria-label={`Edit ${emp.name}`}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-strong)]"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleSalaryPaid(emp.id)}
+                    className="min-h-9 rounded-lg border border-[var(--border-strong)] px-3 font-medium"
+                  >
+                    {emp.salaryPaidForMonth ? "Set Pending" : "Mark Paid"}
+                  </button>
+                </div>
               </div>
             </div>
           );
@@ -213,7 +274,14 @@ export default function EmployeesPage() {
         </>
       )}
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Add Employee">
+      <Modal
+        open={open}
+        onClose={() => {
+          setEditingId(null);
+          setOpen(false);
+        }}
+        title={editingId ? "Edit Employee" : "Add Employee"}
+      >
         <form onSubmit={handleAddEmployee} className="space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
@@ -270,6 +338,26 @@ export default function EmployeesPage() {
                 type="number"
                 value={monthlySalary}
                 onChange={(e) => setMonthlySalary(e.target.value)}
+                className={INPUT_CLS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Overtime Bonus (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={overtimeBonus}
+                onChange={(e) => setOvertimeBonus(e.target.value)}
+                className={INPUT_CLS}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Deductions (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={deductions}
+                onChange={(e) => setDeductions(e.target.value)}
                 className={INPUT_CLS}
               />
             </div>

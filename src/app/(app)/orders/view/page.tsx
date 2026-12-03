@@ -3,7 +3,14 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, CreditCard, FileText, ImagePlus, Pencil } from "lucide-react";
+import {
+  ArrowLeft,
+  CreditCard,
+  FileText,
+  ImagePlus,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { useDemoStore } from "@/components/demo-store";
 import { computeOrderTotals, OrderStatus, PaymentMethod } from "@/lib/demo-data";
 import { formatInr } from "@/lib/finance";
@@ -417,13 +424,29 @@ function OrderDetailsInner() {
                     alt={att.caption || att.fileName}
                     className="h-32 w-full object-cover"
                   />
-                  <div className="p-2.5">
-                    <div className="truncate text-xs font-medium">
-                      {att.fileName}
+                  <div className="flex items-center justify-between gap-2 p-2.5">
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-medium">
+                        {att.fileName}
+                      </div>
+                      <div className="truncate text-[11px] text-[var(--ink-muted)]">
+                        {att.caption}
+                      </div>
                     </div>
-                    <div className="truncate text-[11px] text-[var(--ink-muted)]">
-                      {att.caption}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateOrder(order.id, {
+                          attachments: order.attachments.filter(
+                            (a) => a.id !== att.id
+                          ),
+                        })
+                      }
+                      aria-label={`Remove ${att.fileName}`}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               ))}
